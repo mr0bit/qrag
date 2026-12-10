@@ -10,9 +10,8 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
+from . import api as _api
 from .config import load_global, CACHE_DIR
-from .database import search_code as db_search_code, search_docs as db_search_docs, get_symbol as db_get_symbol, list_symbols as db_list_symbols
-from .embedder import embed_one
 
 _LOG_DIR = Path.home() / ".qrag" / "logs"
 
@@ -103,26 +102,9 @@ def _get_active_dbs() -> tuple[list[Path], list[Path]]:
     return code_dbs, docs_dbs
 
 
-def list_databases_impl() -> list[dict]:
+def list_databases_impl() -> dict:
     """List the globally active databases, for checklist rendering by the LLM."""
-    result = []
-    for v in _global_active_versions():
-        code_path = CACHE_DIR / v / "code.db"
-        docs_path = CACHE_DIR / v / "docs.db"
-        has_code = code_path.exists()
-        has_docs = docs_path.exists()
-        size_bytes = (code_path.stat().st_size if has_code else 0) + (
-            docs_path.stat().st_size if has_docs else 0
-        )
-        result.append(
-            {
-                "version": v,
-                "has_code": has_code,
-                "has_docs": has_docs,
-                "size_bytes": size_bytes,
-            }
-        )
-    return result
+    return {"databases": _api.list_databases(cache_dir=CACHE_DIR)}
 
 
 def set_active_databases_impl(versions: list[str]) -> dict:
@@ -153,74 +135,130 @@ def reset_active_databases_impl() -> dict:
     return {"active_databases": _global_active_versions()}
 
 
-def _merge_code(all_results: list[dict], top_k: int) -> list[dict]:
-    """Sort by score, deduplicate by (file_path, line_start), return top_k."""
-    all_results.sort(key=lambda r: r.get("similarity_score", 0), reverse=True)
-    seen: set[tuple] = set()
-    merged = []
-    for r in all_results:
-        key = (r.get("file_path"), r.get("line_start"))
-        if key not in seen:
-            seen.add(key)
-            merged.append(r)
-        if len(merged) >= top_k:
-            break
-    return merged
-
-
-def _merge_docs(all_results: list[dict], top_k: int) -> list[dict]:
-    """Sort by score, deduplicate by (source_path, page_range), return top_k."""
-    all_results.sort(key=lambda r: r.get("similarity_score", 0), reverse=True)
-    seen: set[tuple] = set()
-    merged = []
-    for r in all_results:
-        key = (r.get("source_path"), r.get("page_range"))
-        if key not in seen:
-            seen.add(key)
-            merged.append(r)
-        if len(merged) >= top_k:
-            break
-    return merged
-
-
 def search_code_impl(query: str) -> dict:
-    """Semantic search across all session-scoped active code databases."""
+    """Hybrid BM25 + semantic search across all session-scoped active code databases."""
     code_dbs, _ = _get_active_dbs()
-    if not code_dbs:
-        return {"results": [], **_scope_meta()}
-
-    q_emb = embed_one(query)
-    all_results: list[dict] = []
-
-    with ThreadPoolExecutor(max_workers=min(len(code_dbs), 8)) as pool:
-        futures = {pool.submit(db_search_code, db, q_emb, 10): db for db in code_dbs}
-        for fut in as_completed(futures):
-            try:
-                all_results.extend(fut.result())
-            except Exception as e:
-                _log_error(f"search_code fan-out error ({futures[fut]}): {e}")
-
-    return {"results": _merge_code(all_results, top_k=10), **_scope_meta()}
+    results = _api.fanout_search_code(
+        code_dbs,
+        query,
+        top_k=10,
+        on_error=lambda db, e: _log_error(f"search_code fan-out error ({db}): {e}"),
+    )
+    return {"results": results, **_scope_meta()}
 
 
 def search_docs_impl(query: str) -> dict:
-    """Semantic search across all session-scoped active docs databases."""
+    """Hybrid BM25 + semantic search across all session-scoped active docs databases."""
+    _, docs_dbs = _get_active_dbs()
+    results = _api.fanout_search_docs(
+        docs_dbs,
+        query,
+        top_k=10,
+        on_error=lambda db, e: _log_error(f"search_docs fan-out error ({db}): {e}"),
+    )
+    return {"results": results, **_scope_meta()}
+
+
+def get_page_context_impl(
+    doc_name: str,
+    page_number: int,
+    padding_pages: int = 0,
+) -> dict:
+    """Retrieve contiguous PDF pages (or doc_sections fallback) around `page_number`."""
+    if not doc_name or not str(doc_name).strip():
+        raise ValueError("doc_name must be a non-empty string")
+    if int(page_number) < 1:
+        raise ValueError("page_number must be >= 1")
+
     _, docs_dbs = _get_active_dbs()
     if not docs_dbs:
-        return {"results": [], **_scope_meta()}
+        return {"error": "No active docs databases found", **_scope_meta()}
 
-    q_emb = embed_one(query)
-    all_results: list[dict] = []
+    res = _api.fanout_get_page_context(
+        docs_dbs,
+        doc_name=doc_name,
+        page_number=int(page_number),
+        padding_pages=int(padding_pages),
+    )
+    if res is not None:
+        return {**res, **_scope_meta()}
 
-    with ThreadPoolExecutor(max_workers=min(len(docs_dbs), 8)) as pool:
-        futures = {pool.submit(db_search_docs, db, q_emb, 10): db for db in docs_dbs}
-        for fut in as_completed(futures):
-            try:
-                all_results.extend(fut.result())
-            except Exception as e:
-                _log_error(f"search_docs fan-out error ({futures[fut]}): {e}")
+    return {
+        "error": f"No pages found for '{doc_name}' around page {page_number}",
+        **_scope_meta(),
+    }
 
-    return {"results": _merge_docs(all_results, top_k=10), **_scope_meta()}
+
+def lookup_register_impl(
+    address: str | None = None,
+    soc: str | None = None,
+    register_name: str | None = None,
+    base_address: str | None = None,
+    offset: str | None = None,
+    value: str | None = None,
+) -> dict:
+    """Look up hardware register definitions by physical address, base+offset, or name."""
+    code_dbs, docs_dbs = _get_active_dbs()
+    payload = _api.fanout_lookup_register(
+        code_dbs,
+        docs_dbs,
+        address=address,
+        soc=soc,
+        register_name=register_name,
+        base_address=base_address,
+        offset=offset,
+        value=value,
+        on_error=lambda db, e: _log_error(f"lookup_register error ({db}): {e}"),
+    )
+    return {**payload, **_scope_meta()}
+
+
+_BATCH_ALLOWED_TOOLS = {
+    "search_code",
+    "search_docs",
+    "get_symbol_definition",
+    "list_symbols",
+    "lookup_register",
+    "get_page_context",
+}
+_BATCH_MAX_QUERIES = 20
+
+
+def batch_query_impl(queries: list[dict]) -> dict:
+    """Execute multiple read-only qrag queries in one MCP round-trip."""
+    if not isinstance(queries, list) or not queries:
+        raise ValueError("queries must be a non-empty list of {tool, args} objects")
+    if len(queries) > _BATCH_MAX_QUERIES:
+        raise ValueError(f"batch_query supports at most {_BATCH_MAX_QUERIES} queries per call")
+
+    results: list[dict | None] = [None] * len(queries)
+
+    def _run_one(idx: int, item: dict) -> tuple[int, dict]:
+        if not isinstance(item, dict):
+            return idx, {"index": idx, "error": "Each query item must be an object"}
+        tool_name = item.get("tool")
+        args = item.get("args") or {}
+        if tool_name not in _BATCH_ALLOWED_TOOLS:
+            return idx, {
+                "index": idx,
+                "tool": tool_name,
+                "error": f"Unsupported batch tool '{tool_name}'. Allowed: {sorted(_BATCH_ALLOWED_TOOLS)}",
+            }
+        if not isinstance(args, dict):
+            return idx, {"index": idx, "tool": tool_name, "error": "args must be an object"}
+        try:
+            out = TOOLS[tool_name]["impl"](**args)
+            return idx, {"index": idx, "tool": tool_name, "result": out}
+        except Exception as e:
+            return idx, {"index": idx, "tool": tool_name, "error": str(e)}
+
+    with ThreadPoolExecutor(max_workers=min(len(queries), 8)) as pool:
+        futs = [pool.submit(_run_one, idx, q) for idx, q in enumerate(queries)]
+        for fut in as_completed(futs):
+            idx, res = fut.result()
+            results[idx] = res
+
+    return {"results": results, **_scope_meta()}
 
 
 def get_symbol_definition_impl(symbol: str) -> dict:
@@ -229,18 +267,9 @@ def get_symbol_definition_impl(symbol: str) -> dict:
     if not code_dbs:
         return {"error": "No active code databases found", **_scope_meta()}
 
-    for code_db in code_dbs:
-        result = db_get_symbol(code_db, symbol)
-        if result is not None:
-            return {
-                "symbol_name": result["symbol_name"],
-                "type": result["type"],
-                "file_path": result["file_path"],
-                "line_start": result["line_start"],
-                "line_end": result["line_end"],
-                "code": result["code_text"],
-                **_scope_meta(),
-            }
+    result = _api.fanout_get_symbol(code_dbs, symbol)
+    if result is not None:
+        return {**result, **_scope_meta()}
 
     return {"error": f"Symbol '{symbol}' not found", **_scope_meta()}
 
@@ -251,21 +280,7 @@ def list_symbols_impl(pattern: str = "", limit: int = 200) -> dict:
     if not code_dbs:
         return {"symbols": [], **_scope_meta()}
 
-    all_results: list[dict] = []
-    for code_db in code_dbs:
-        all_results.extend(db_list_symbols(code_db, pattern, limit))
-
-    seen: set[str] = set()
-    merged = []
-    for r in all_results:
-        name = r.get("symbol_name", "")
-        if name not in seen:
-            seen.add(name)
-            merged.append(r)
-        if len(merged) >= limit:
-            break
-
-    return {"symbols": merged, **_scope_meta()}
+    return {"symbols": _api.fanout_list_symbols(code_dbs, pattern, limit), **_scope_meta()}
 
 
 # Tool definitions for MCP
@@ -327,6 +342,7 @@ TOOLS = {
         "inputSchema": {
             "type": "object",
             "properties": {},
+            "additionalProperties": False,
         },
         "impl": list_databases_impl,
     },
@@ -350,8 +366,63 @@ TOOLS = {
         "inputSchema": {
             "type": "object",
             "properties": {},
+            "additionalProperties": False,
         },
         "impl": reset_active_databases_impl,
+    },
+    "lookup_register": {
+        "description": "Look up a hardware register or memory-mapped address across indexed C/C++ headers and TRM docs. Automatically decomposes 32-bit physical addresses into Base + Offset candidates, returns matching register definitions, bitfield masks/shifts, and doc sections, and optionally decodes a raw register value.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "address": {"type": "string", "description": "Physical register address (e.g. '0x43000030')"},
+                "soc": {"type": "string", "description": "Optional SoC or module filter (e.g. 'j721s2')"},
+                "register_name": {"type": "string", "description": "Register acronym or symbol substring (e.g. 'DEVSTAT')"},
+                "base_address": {"type": "string", "description": "Explicit base address (e.g. '0x43000000')"},
+                "offset": {"type": "string", "description": "Explicit register offset (e.g. '0x30')"},
+                "value": {"type": "string", "description": "Optional register value to decode against matched bitfield masks (e.g. '0x0086013B')"},
+            },
+        },
+        "impl": lookup_register_impl,
+    },
+    "get_page_context": {
+        "description": "Retrieve full, unbroken PDF page text (and Markdown tables) for a cited document and page number, with optional surrounding padding pages. Use when search_docs returns a truncated table or section.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "doc_name": {"type": "string", "description": "Document filename or substring (from search_docs doc_name)"},
+                "page_number": {"type": "integer", "description": "1-based page number to retrieve"},
+                "padding_pages": {
+                    "type": "integer",
+                    "description": "Number of pages before and after page_number to include (0-5, default 0)",
+                    "default": 0,
+                },
+            },
+            "required": ["doc_name", "page_number"],
+        },
+        "impl": get_page_context_impl,
+    },
+    "batch_query": {
+        "description": "Execute multiple read-only qrag tool calls concurrently in a single MCP round-trip (Code Mode batching). Allowed tools: search_code, search_docs, get_symbol_definition, list_symbols, lookup_register, get_page_context.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "queries": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "tool": {"type": "string", "description": "Tool name to invoke"},
+                            "args": {"type": "object", "description": "Arguments dict for the tool"},
+                        },
+                        "required": ["tool"],
+                    },
+                    "description": "List of {tool, args} operations (max 20)",
+                }
+            },
+            "required": ["queries"],
+        },
+        "impl": batch_query_impl,
     },
 }
 
@@ -397,7 +468,13 @@ def handle_request(request: dict) -> dict:
     # Handle tool calls
     if method == "tools/call":
         tool_name = params.get("name")
-        tool_params = params.get("arguments", {})
+        tool_params = params.get("arguments")
+        if tool_params is None or (isinstance(tool_params, list) and len(tool_params) == 0):
+            tool_params = {}
+        elif not isinstance(tool_params, dict):
+            return _error_response(
+                req_id, -32602, "Invalid params: 'arguments' must be an object"
+            )
 
         if tool_name not in TOOLS:
             return {

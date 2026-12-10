@@ -38,6 +38,7 @@
 | Post-build audit report file | ✅ PR #20 |
 | Multi-database search (fan-out across N active DBs) | ✅ PR #16 |
 | Session-scoped database narrowing (`list_databases`/`set_active_databases`/`reset_active_databases`) | ✅ AD-17 |
+| Hybrid BM25 (FTS5) + Vector RRF search, `doc_pages` + table-preserving parser, `lookup_register`, `get_page_context`, Code Mode (`batch_query` + `qrag.api` + `--json`) | ✅ AD-18 |
 | Rich doc metadata (name, revision, status, page, section hierarchy) | ✅ PR #17 |
 | Rich code metadata (parent block, call depth, chunk index within parent) | ✅ PR #17 |
 | PyPI publish | ❌ Not done |
@@ -53,6 +54,9 @@
 | `search_docs(query)` | Semantic search over doc sections | title, content, page range, feature tags, doc_type, score |
 | `get_symbol_definition(symbol)` | Exact definition lookup by name | full code text, file, line range, type, **language** |
 | `list_symbols(pattern="")` | List all indexed symbols | name, type, **language**, file, line |
+| `lookup_register(address, ...)` | Resolve hardware address/register & decode value | Base+Offset candidates, registers, bitfields, doc/code hits, decoded fields |
+| `get_page_context(doc_name, page_number, padding_pages=0)` | Read unbroken PDF pages & tables | contiguous page content (with `doc_sections` fallback) |
+| `batch_query(queries)` | Execute up to 20 read-only MCP calls in 1 turn | ordered array of per-query results |
 
 ---
 

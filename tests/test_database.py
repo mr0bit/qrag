@@ -7,14 +7,21 @@ import sqlite_vec
 from qrag.database import (
     delete_chunks_for_file,
     delete_manifest_row,
+    delete_sections_for_source,
+    get_page_context,
     get_symbol,
     init_code_db,
+    init_docs_db,
     insert_code_chunk,
+    insert_doc_pages_batch,
+    insert_doc_section,
     list_symbols,
     load_manifest,
     search_code,
+    search_docs,
     upsert_manifest_row,
 )
+from qrag.doc_parser import DocPage
 from qrag.embedder import EMBEDDING_DIM, from_blob, to_blob
 
 
@@ -266,3 +273,118 @@ def test_manifest_keys_include_both_root_and_rel(tmp_path):
     assert len(m) == 2
     assert ("/rootA", "foo.c") in m
     assert ("/rootB", "foo.c") in m
+
+
+# ---------------------------------------------------------------------------
+# Hybrid BM25 + Vector RRF search, hex normalization, and legacy migration
+# ---------------------------------------------------------------------------
+
+
+def test_hybrid_search_code_ranks_exact_hex_above_semantic_noise(tmp_path):
+    """Exact hex literal in query_text must outrank closer dense-vector decoys."""
+    db_path = tmp_path / "code.db"
+    init_code_db(db_path)
+
+    emb_query = [1.0] + [0.0] * (EMBEDDING_DIM - 1)
+    emb_far = [0.0, 1.0] + [0.0] * (EMBEDDING_DIM - 2)
+
+    insert_code_chunk(
+        db_path,
+        "CSITX_MAGIC_NUMBER",
+        "csitx.h",
+        1,
+        1,
+        "#define CSITX_MAGIC_NUMBER 0xdeadbeefU",
+        "macro",
+        emb_query,
+    )
+    insert_code_chunk(
+        db_path,
+        "WKUP_DEVSTAT",
+        "mmr.h",
+        2,
+        2,
+        "#define WKUP_DEVSTAT 0x43000030U",
+        "macro",
+        emb_far,
+    )
+
+    results = search_code(db_path, emb_query, top_k=2, query_text="0x43000030")
+    assert results[0]["symbol_name"] == "WKUP_DEVSTAT"
+    assert results[0]["match_type"] in ("lexical", "hybrid")
+
+
+def test_hybrid_search_docs_normalizes_hex_underscores_and_sanitizes(tmp_path):
+    db_path = tmp_path / "docs.db"
+    init_docs_db(db_path)
+
+    emb_query = [1.0] + [0.0] * (EMBEDDING_DIM - 1)
+    emb_far = [0.0, 1.0] + [0.0] * (EMBEDDING_DIM - 2)
+
+    insert_doc_section(
+        db_path, "trm.pdf", "pdf", 1, 1, "", "Unrelated DMA", "DMA magic number", "10", "DMA", emb_query
+    )
+    insert_doc_section(
+        db_path,
+        "trm.pdf",
+        "pdf",
+        5,
+        1,
+        "",
+        "WKUP_DEVSTAT",
+        "Base: 0x4300_0000 Offset: 30h MCU_BOOTMODE[9:0]",
+        "120",
+        "WKUP",
+        emb_far,
+    )
+
+    results = search_docs(
+        db_path, emb_query, top_k=2, query_text='0x43000000 MCU_BOOTMODE[9:0] "OR NOT'
+    )
+    assert results[0]["title"] == "WKUP_DEVSTAT"
+    assert results[0]["truncated"] is False
+
+
+def test_legacy_db_without_fts_is_auto_migrated_on_open(tmp_path):
+    """Opening an older code.db/docs.db without FTS5 tables lazily creates and populates them."""
+    db_path = tmp_path / "code.db"
+    init_code_db(db_path)
+    emb = [1.0] + [0.0] * (EMBEDDING_DIM - 1)
+    insert_code_chunk(db_path, "legacy_sym", "old.c", 1, 2, "int legacy_sym() { return 0x43000030; }", "function", emb)
+
+    conn = sqlite3.connect(str(db_path))
+    conn.execute("DROP TABLE fts_code")
+    conn.commit()
+    conn.close()
+
+    results = search_code(db_path, [0.0, 1.0] + [0.0] * (EMBEDDING_DIM - 2), top_k=5, query_text="0x43000030")
+    assert len(results) == 1
+    assert results[0]["symbol_name"] == "legacy_sym"
+
+
+def test_doc_pages_insert_delete_and_fallback(tmp_path):
+    db_path = tmp_path / "docs.db"
+    init_docs_db(db_path)
+    emb = _fake_embedding()
+    insert_doc_section(
+        db_path, "doc.pdf", "pdf", 1, 1, "", "Table 5-4", "Long content " * 200, "5", "BOOT", emb, doc_name="doc.pdf"
+    )
+    insert_doc_pages_batch(
+        db_path,
+        [
+            DocPage("doc.pdf", "doc.pdf", 4, "Page four"),
+            DocPage("doc.pdf", "doc.pdf", 5, "Page five full table"),
+        ],
+    )
+
+    hits = search_docs(db_path, emb, top_k=1)
+    assert hits[0]["truncated"] is True
+    assert hits[0]["content"].endswith("...")
+
+    ctx = get_page_context(db_path, "doc.pdf", 5, padding_pages=1)
+    assert ctx is not None
+    assert ctx["fallback_used"] is False
+    assert [p["page_number"] for p in ctx["pages"]] == [4, 5]
+
+    delete_sections_for_source(db_path, "doc.pdf")
+    assert get_page_context(db_path, "doc.pdf", 5) is None

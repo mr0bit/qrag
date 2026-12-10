@@ -824,7 +824,7 @@ sequenceDiagram
 
     Note over L: first qrag tool call of the session,<br/>or user asks to re-narrow
     L->>M: tools/call list_databases
-    M-->>L: [{version, has_code, has_docs, size_bytes}, ...]<br/>(global active_versions only)
+    M-->>L: {"databases": [{version, has_code, has_docs, size_bytes}, ...]}<br/>(global active_versions only)
     L->>U: interactive checklist (arrow keys + spacebar)
     U-->>L: selection + Enter
     L->>M: tools/call set_active_databases([...])
@@ -879,7 +879,7 @@ zero on the common path.
 
 | Tool | Input | Behavior |
 |------|-------|----------|
-| `list_databases()` | — | Returns global `active_versions` with `{version, has_code, has_docs, size_bytes}` (cheap, filesystem-derived — no DB open) |
+| `list_databases()` | — | Returns `{"databases": [{version, has_code, has_docs, size_bytes}, ...]}` for global `active_versions` (cheap, filesystem-derived — no DB open) |
 | `set_active_databases(versions)` | `list[str]`, must be non-empty subset of global active set | Hard error on empty list or any unknown version (Q11/Q12); on success, sets `_session_dbs` + `_session_scoped = True` |
 | `reset_active_databases()` | — | Clears `_session_dbs` back to the full global set in one call (Q14) — no need to re-run the checklist selecting every box |
 
@@ -888,3 +888,29 @@ silently drops the session narrowing back to the full global set — there is
 no persistence by design (Q3). This is treated as acceptable: it fails open
 to previous multi-DB-fan-out behavior rather than failing closed, and a
 session that no longer exists has no state worth persisting.
+
+---
+
+## AD-18: Hybrid BM25+Vector Search, Contiguous Page Store, Register Lookup & Code Mode
+
+**Decision:** Add zero-dependency SQLite FTS5 lexical indexes (`fts_code`, `fts_docs`) fused with `sqlite-vec` dense search via Reciprocal Rank Fusion (RRF), a contiguous `doc_pages` store with table-preserving PDF/HTML parsing, a vendor-agnostic `registers` catalog + `lookup_register` tool (with Base+Offset decomposition and optional bitwise decoding), a `get_page_context` windowing tool, and Code Mode batching (`batch_query` MCP tool + `qrag.api` Python client + `qrag search --json`). Normalize `list_databases()` to return `{"databases": [...]}` and coerce empty/`None` arguments on zero-arg MCP calls.
+
+**Why:** Pure dense vector embeddings fail on literal 32-bit hex addresses (`0x43000030`) and register acronyms (`WKUP_DEVSTAT`), while flattened PDF text and 400-char truncation split TRM bitfield tables mid-row and forced agents into 100+ turn search loops. FTS5 + RRF catches exact hex/macro tokens (including normalized `0x4300_0000` / `30h`), `doc_pages` + Markdown tables keep register tables unbroken, and `lookup_register` / `batch_query` / `qrag.api` collapse multi-step register decoding to ≤ 3 turns.
+
+**Trade-off:** Storing `fts_code`, `fts_docs`, `doc_pages`, and `registers` modestly increases `.db` file size. Pre-built v0.2.0 DBs lazily backfill FTS5 tables on first open, while `doc_pages` and `registers` fall back gracefully to `doc_sections` and FTS5/regex queries until rebuilt.
+
+```mermaid
+flowchart TD
+    Q["Agent / CLI Query\ne.g. 0x43000030 = 0x0086013B"]
+    Q -->|"Direct / 1-turn"| LR["lookup_register\nBase+Offset split\n0x43000000 + 0x30"]
+    Q -->|"Multi-op 1-turn"| BQ["batch_query\nor qrag.api"]
+    Q -->|"Search"| HYB["Hybrid Search\nRRF (k=60)"]
+
+    HYB --> VEC["sqlite-vec\nCosine Top-K"]
+    HYB --> FTS["SQLite FTS5\nBM25 + hex norm"]
+
+    LR --> REG[("registers table\nmacros, masks, shifts")]
+    LR --> FTS
+    Q -->|"Truncated table hit"| GPC["get_page_context\n(doc_name, page, padding)"]
+    GPC --> DP[("doc_pages table\nMarkdown tables preserved")]
+```
