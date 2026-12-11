@@ -88,6 +88,11 @@ def _normalize_path(raw: str, workspace: Path) -> Path:
         s = s[7:]
         if s.startswith("/") and len(s) > 2 and s[2] == ":":
             s = s[1:]
+    # On POSIX, a Windows drive or UNC path is not relative to workspace
+    if os.name != "nt" and (
+        (len(s) >= 2 and s[1] == ":" and s[0].isalpha()) or s.startswith("\\\\")
+    ):
+        return Path("/__external_windows_path__") / s.replace(":", "").replace("\\", "/").lstrip("/")
     p = Path(os.path.expanduser(s))
     if not p.is_absolute():
         p = workspace / p
