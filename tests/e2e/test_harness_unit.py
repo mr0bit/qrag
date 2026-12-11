@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from tests.e2e.agents.base import AgentRunResult, TokenUsage
 from tests.e2e.evaluator import (
     VERDICT_AGENT_OR_FORMAT_FAIL,
@@ -18,7 +20,6 @@ from tests.e2e.evaluator import (
     match_field,
 )
 from tests.e2e.guardrail_hook import evaluate_tool_call, parse_guardrail_log
-from tests.e2e.inputs.generate_fixtures import MANIFEST_PATH, generate_all
 from tests.e2e.mcp_spy import McpCallRecord, McpTraceSummary, parse_mcp_trace
 from tests.e2e.reporter import (
     REPO_ROOT,
@@ -306,6 +307,10 @@ def test_dev_canary_detects_mutation_and_absent_files(tmp_path):
 
 
 def test_generate_fixtures_determinism():
+    pytest.importorskip("fitz")
+    pytest.importorskip("yaml")
+    from tests.e2e.inputs.generate_fixtures import MANIFEST_PATH, generate_all
+
     m1 = generate_all()
     m2 = generate_all()
     assert m1["inputs_sha256"] == m2["inputs_sha256"]
