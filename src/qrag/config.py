@@ -3,8 +3,39 @@ import os
 import shutil
 from pathlib import Path
 
-CACHE_DIR = Path.home() / ".qrag"
+def _default_cache_dir() -> Path:
+    env_home = os.getenv("QRAG_HOME")
+    if env_home:
+        return Path(env_home).expanduser()
+    return Path.home() / ".qrag"
+
+
+CACHE_DIR = _default_cache_dir()
 GLOBAL_CONFIG = CACHE_DIR / "config.json"
+_INITIAL_CACHE_DIR = CACHE_DIR
+_INITIAL_GLOBAL_CONFIG = GLOBAL_CONFIG
+
+
+def get_cache_dir() -> Path:
+    """Return the active qrag home directory, honoring QRAG_HOME or patched CACHE_DIR."""
+    if CACHE_DIR != _INITIAL_CACHE_DIR:
+        return CACHE_DIR
+    env_home = os.getenv("QRAG_HOME")
+    if env_home:
+        return Path(env_home).expanduser()
+    return CACHE_DIR
+
+
+def get_global_config() -> Path:
+    """Return the active global config path, honoring QRAG_HOME or patched GLOBAL_CONFIG."""
+    if GLOBAL_CONFIG != _INITIAL_GLOBAL_CONFIG:
+        return GLOBAL_CONFIG
+    if CACHE_DIR != _INITIAL_CACHE_DIR:
+        return CACHE_DIR / "config.json"
+    env_home = os.getenv("QRAG_HOME")
+    if env_home:
+        return Path(env_home).expanduser() / "config.json"
+    return GLOBAL_CONFIG
 
 _DEFAULTS = {
     "repo_type": "github",
@@ -19,17 +50,21 @@ _OLD_CACHE_DIR = Path.home() / ".raghub"
 
 def _migrate_if_needed() -> None:
     """Migrate ~/.raghub to ~/.qrag on first run if old dir exists and new does not."""
-    if _OLD_CACHE_DIR.exists() and not CACHE_DIR.exists():
-        shutil.copytree(_OLD_CACHE_DIR, CACHE_DIR)
-        print(f"[qrag] Migrated existing data from {_OLD_CACHE_DIR} to {CACHE_DIR}")
+    cache_dir = get_cache_dir()
+    if not os.getenv("QRAG_HOME") and _OLD_CACHE_DIR.exists() and not cache_dir.exists():
+        shutil.copytree(_OLD_CACHE_DIR, cache_dir)
+        print(f"[qrag] Migrated existing data from {_OLD_CACHE_DIR} to {cache_dir}")
 
 
 def load_global() -> dict:
     _migrate_if_needed()
-    if GLOBAL_CONFIG.exists():
-        with open(GLOBAL_CONFIG) as f:
+    cache_dir = get_cache_dir()
+    global_cfg = get_global_config()
+    defaults = {**_DEFAULTS, "cache_dir": str(cache_dir)}
+    if global_cfg.exists():
+        with open(global_cfg) as f:
             cfg = json.load(f)
-        merged = {**_DEFAULTS, **cfg}
+        merged = {**defaults, **cfg}
         # Migrate active_version (str) → active_versions (list)
         if "active_version" in merged:
             old = merged.pop("active_version")
@@ -41,19 +76,22 @@ def load_global() -> dict:
                 "default": {"type": merged.get("repo_type", "github"), "url": merged["repo_url"]}
             }
         return merged
-    return dict(_DEFAULTS)
+    return dict(defaults)
 
 
 def save_global(cfg: dict) -> None:
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    cache_dir = get_cache_dir()
+    global_cfg = get_global_config()
+    cache_dir.mkdir(parents=True, exist_ok=True)
     cfg.pop("active_version", None)  # never persist the old key
-    with open(GLOBAL_CONFIG, "w") as f:
+    with open(global_cfg, "w") as f:
         json.dump(cfg, f, indent=2)
 
 
 def active_version_dirs() -> list[Path]:
     cfg = load_global()
-    return [CACHE_DIR / v for v in cfg.get("active_versions", []) if v]
+    cache_dir = get_cache_dir()
+    return [cache_dir / v for v in cfg.get("active_versions", []) if v]
 
 
 def code_db_paths() -> list[Path]:
@@ -101,7 +139,7 @@ def set_repo_url(url: str) -> None:
 
 
 def manifest_path(version: str) -> Path:
-    return CACHE_DIR / version / "manifest.json"
+    return get_cache_dir() / version / "manifest.json"
 
 
 # ---------------------------------------------------------------------------

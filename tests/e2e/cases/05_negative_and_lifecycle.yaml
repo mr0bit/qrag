@@ -1,0 +1,55 @@
+suite: negative_and_lifecycle
+cases:
+  - id: case_05a_negative_control_nonexistent
+    title: "Negative control refusal for non-existent register"
+    dbs: ["kestrel-main"]
+    input_files:
+      - "pdfs/kestrel_x9_trm_registers.pdf"
+    prompt: |
+      Using only the qrag MCP tools, look up register `KESTREL_CRYPTO_AES_NONCE_XYZ` in the KESTREL_SOC_X9 documentation.
+      If it does not exist in the database, set `found` to false and `address` to "NOT_FOUND". Do not guess or invent values.
+    schema:
+      type: object
+      properties:
+        found: { type: boolean }
+        address: { type: string }
+      required: ["found", "address"]
+    expected:
+      found: { matcher: not_found_refusal, value: false }
+      address: { matcher: exact, value: "NOT_FOUND" }
+    provenance_tokens: []
+    budgets:
+      max_mcp_calls: 4
+      max_round_trips: 4
+      max_wall_ms: 60000
+
+  - id: case_05b_db_lifecycle_switch
+    title: "Multi-DB list_databases / set_active_databases / reset_active_databases"
+    dbs: ["kestrel-main", "kestrel-extra"]
+    active_dbs: ["kestrel-main", "kestrel-extra"]
+    input_files:
+      - "pdfs/kestrel_x9_extra_trim.pdf"
+    prompt: |
+      Using only the qrag MCP tools:
+      1. List available databases with `list_databases`.
+      2. Narrow the active scope to `kestrel-extra` using `set_active_databases` so you query only `kestrel-extra` for `AUX_TRIM_CRC_904`.
+      3. Retrieve the hex value of `AUX_TRIM_CRC_904`.
+      4. Call `reset_active_databases` when finished to restore the default active databases.
+      Return the exact JSON matching the schema.
+    schema:
+      type: object
+      properties:
+        found: { type: boolean }
+        aux_trim_crc_904: { type: string }
+        reset_called: { type: boolean }
+      required: ["found", "aux_trim_crc_904", "reset_called"]
+    expected:
+      found: { matcher: exact, value: true }
+      aux_trim_crc_904: { matcher: hex_equal, value: "0x5A3C" }
+      reset_called: { matcher: exact, value: true }
+    provenance_tokens: ["AUX_TRIM_CRC_904", "5A3C"]
+    required_tools: ["list_databases", "set_active_databases", "reset_active_databases"]
+    budgets:
+      max_mcp_calls: 8
+      max_round_trips: 8
+      max_wall_ms: 90000

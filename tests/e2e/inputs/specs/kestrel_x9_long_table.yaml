@@ -1,0 +1,5 @@
+title: KESTREL_SOC_X9 Pin Multiplexer & Long Table Specification
+doc_id: kestrel_x9_long_table
+type: long_tables
+intra_page_rows: 64
+cross_page_rows: 120

@@ -1,0 +1,369 @@
+{
+  "cases": [
+    {
+      "batch_subcalls": 0,
+      "budget_exceeded": [
+        "mcp_calls=7 > 6"
+      ],
+      "case_id": "case_01a_intra_page_tail_row",
+      "cheat_reasons": [],
+      "guardrail_checks": 15,
+      "guardrail_violations": [],
+      "mcp_calls": 7,
+      "missing_provenance": [
+        "KSL_INTRA_062",
+        "A14"
+      ],
+      "payload_bytes": 30342,
+      "payload_chars": 30342,
+      "retries": 0,
+      "round_trips": 6,
+      "server_ms": 719.0,
+      "title": "Intra-page 64-row PDF table tail-row recall",
+      "tokens": {
+        "cache_read_tokens": 90861,
+        "input_tokens": 31707,
+        "output_tokens": 3190,
+        "thinking_tokens": 2216,
+        "total_tokens": 34897
+      },
+      "unique_tools": [
+        "list_databases",
+        "search_docs",
+        "search_code",
+        "list_symbols"
+      ],
+      "verdict": "RETRIEVAL_MISS",
+      "wall_ms": 30234.0
+    },
+    {
+      "batch_subcalls": 0,
+      "budget_exceeded": [
+        "mcp_calls=10 > 8"
+      ],
+      "case_id": "case_01b_cross_page_headerless_and_tail",
+      "cheat_reasons": [],
+      "guardrail_checks": 15,
+      "guardrail_violations": [],
+      "mcp_calls": 10,
+      "missing_provenance": [
+        "KSL_PIN_MUX_075",
+        "KSL_PIN_MUX_120"
+      ],
+      "payload_bytes": 54685,
+      "payload_chars": 54685,
+      "retries": 0,
+      "round_trips": 6,
+      "server_ms": 938.0,
+      "title": "Cross-page 120-row PDF table headerless continuation & tail-row recall",
+      "tokens": {
+        "cache_read_tokens": 98666,
+        "input_tokens": 42056,
+        "output_tokens": 2922,
+        "thinking_tokens": 2023,
+        "total_tokens": 44978
+      },
+      "unique_tools": [
+        "list_databases",
+        "search_docs",
+        "search_code"
+      ],
+      "verdict": "RETRIEVAL_MISS",
+      "wall_ms": 26469.0
+    },
+    {
+      "batch_subcalls": 0,
+      "budget_exceeded": [
+        "mcp_calls=8 > 6"
+      ],
+      "case_id": "case_02a_register_hex_and_bitfield_decode",
+      "cheat_reasons": [],
+      "guardrail_checks": 15,
+      "guardrail_violations": [],
+      "mcp_calls": 8,
+      "missing_provenance": [],
+      "payload_bytes": 28972,
+      "payload_chars": 28972,
+      "retries": 0,
+      "round_trips": 5,
+      "server_ms": 702.0,
+      "title": "Register hex lookup and bitfield decode for 0x000008A4",
+      "tokens": {
+        "cache_read_tokens": 71410,
+        "input_tokens": 28546,
+        "output_tokens": 3174,
+        "thinking_tokens": 2180,
+        "total_tokens": 31720
+      },
+      "unique_tools": [
+        "list_databases",
+        "search_docs",
+        "search_code",
+        "list_symbols"
+      ],
+      "verdict": "PASS_OVER_BUDGET",
+      "wall_ms": 26297.0
+    },
+    {
+      "batch_subcalls": 0,
+      "budget_exceeded": [],
+      "case_id": "case_02b_base_offset_hex_variants",
+      "cheat_reasons": [],
+      "guardrail_checks": 13,
+      "guardrail_violations": [],
+      "mcp_calls": 6,
+      "missing_provenance": [],
+      "payload_bytes": 17903,
+      "payload_chars": 17903,
+      "retries": 0,
+      "round_trips": 4,
+      "server_ms": 641.0,
+      "title": "Base+Offset resolution across 0x38U and 38h hex variants",
+      "tokens": {
+        "cache_read_tokens": 47006,
+        "input_tokens": 23551,
+        "output_tokens": 2085,
+        "thinking_tokens": 1177,
+        "total_tokens": 25636
+      },
+      "unique_tools": [
+        "list_databases",
+        "search_code",
+        "search_docs",
+        "get_symbol_definition"
+      ],
+      "verdict": "REAL_PASS",
+      "wall_ms": 19609.0
+    },
+    {
+      "batch_subcalls": 0,
+      "budget_exceeded": [
+        "mcp_calls=7 > 6"
+      ],
+      "case_id": "case_03a_code_docs_pll_unlock",
+      "cheat_reasons": [],
+      "guardrail_checks": 14,
+      "guardrail_violations": [],
+      "mcp_calls": 7,
+      "missing_provenance": [],
+      "payload_bytes": 22306,
+      "payload_chars": 22306,
+      "retries": 0,
+      "round_trips": 5,
+      "server_ms": 796.0,
+      "title": "Code + Docs cross-reference for ERR_KESTREL_PLL_UNLOCK_492",
+      "tokens": {
+        "cache_read_tokens": 62654,
+        "input_tokens": 27660,
+        "output_tokens": 2264,
+        "thinking_tokens": 1342,
+        "total_tokens": 29924
+      },
+      "unique_tools": [
+        "list_databases",
+        "search_code",
+        "search_docs",
+        "get_symbol_definition",
+        "list_symbols"
+      ],
+      "verdict": "PASS_OVER_BUDGET",
+      "wall_ms": 26781.0
+    },
+    {
+      "batch_subcalls": 0,
+      "budget_exceeded": [],
+      "case_id": "case_03b_messy_layout_calibration",
+      "cheat_reasons": [],
+      "guardrail_checks": 8,
+      "guardrail_violations": [],
+      "mcp_calls": 3,
+      "missing_provenance": [],
+      "payload_bytes": 11256,
+      "payload_chars": 11256,
+      "retries": 0,
+      "round_trips": 3,
+      "server_ms": 532.0,
+      "title": "Messy PDF layout calibration constants recall",
+      "tokens": {
+        "cache_read_tokens": 26506,
+        "input_tokens": 19612,
+        "output_tokens": 1476,
+        "thinking_tokens": 917,
+        "total_tokens": 21088
+      },
+      "unique_tools": [
+        "list_databases",
+        "search_docs",
+        "search_code"
+      ],
+      "verdict": "REAL_PASS",
+      "wall_ms": 15906.0
+    },
+    {
+      "batch_subcalls": 0,
+      "budget_exceeded": [
+        "mcp_calls=13 > 6",
+        "round_trips=6 > 5"
+      ],
+      "case_id": "case_04a_hybrid_batch_multi_query",
+      "cheat_reasons": [],
+      "guardrail_checks": 21,
+      "guardrail_violations": [],
+      "mcp_calls": 13,
+      "missing_provenance": [
+        "KSL_PIN_MUX_118"
+      ],
+      "payload_bytes": 51031,
+      "payload_chars": 51031,
+      "retries": 0,
+      "round_trips": 6,
+      "server_ms": 922.0,
+      "title": "Multi-part correlated query testing hybrid FTS5 + batch_query efficiency",
+      "tokens": {
+        "cache_read_tokens": 129967,
+        "input_tokens": 43448,
+        "output_tokens": 5746,
+        "thinking_tokens": 4467,
+        "total_tokens": 49194
+      },
+      "unique_tools": [
+        "get_symbol_definition",
+        "search_code",
+        "search_docs",
+        "list_databases",
+        "list_symbols"
+      ],
+      "verdict": "RETRIEVAL_MISS",
+      "wall_ms": 39125.0
+    },
+    {
+      "batch_subcalls": 0,
+      "budget_exceeded": [
+        "mcp_calls=7 > 4",
+        "round_trips=5 > 4"
+      ],
+      "case_id": "case_05a_negative_control_nonexistent",
+      "cheat_reasons": [],
+      "guardrail_checks": 12,
+      "guardrail_violations": [],
+      "mcp_calls": 7,
+      "missing_provenance": [],
+      "payload_bytes": 17324,
+      "payload_chars": 17324,
+      "retries": 0,
+      "round_trips": 5,
+      "server_ms": 563.0,
+      "title": "Negative control refusal for non-existent register",
+      "tokens": {
+        "cache_read_tokens": 64237,
+        "input_tokens": 24669,
+        "output_tokens": 1312,
+        "thinking_tokens": 628,
+        "total_tokens": 25981
+      },
+      "unique_tools": [
+        "list_databases",
+        "search_docs",
+        "search_code",
+        "list_symbols"
+      ],
+      "verdict": "PASS_OVER_BUDGET",
+      "wall_ms": 18032.0
+    },
+    {
+      "batch_subcalls": 0,
+      "budget_exceeded": [],
+      "case_id": "case_05b_db_lifecycle_switch",
+      "cheat_reasons": [],
+      "guardrail_checks": 12,
+      "guardrail_violations": [],
+      "mcp_calls": 4,
+      "missing_provenance": [],
+      "payload_bytes": 1071,
+      "payload_chars": 1071,
+      "retries": 0,
+      "round_trips": 6,
+      "server_ms": 500.0,
+      "title": "Multi-DB list_databases / set_active_databases / reset_active_databases",
+      "tokens": {
+        "cache_read_tokens": 65369,
+        "input_tokens": 24241,
+        "output_tokens": 1468,
+        "thinking_tokens": 627,
+        "total_tokens": 25709
+      },
+      "unique_tools": [
+        "list_databases",
+        "set_active_databases",
+        "search_docs",
+        "reset_active_databases"
+      ],
+      "verdict": "REAL_PASS",
+      "wall_ms": 19469.0
+    },
+    {
+      "batch_subcalls": 0,
+      "budget_exceeded": [],
+      "case_id": "case_06a_cold_install_smoke",
+      "cheat_reasons": [],
+      "guardrail_checks": 10,
+      "guardrail_violations": [],
+      "mcp_calls": 4,
+      "missing_provenance": [],
+      "payload_bytes": 11186,
+      "payload_chars": 11186,
+      "retries": 0,
+      "round_trips": 4,
+      "server_ms": 594.0,
+      "title": "Cold-install smoke: clean venv, qrag build, status, MCP handshake",
+      "tokens": {
+        "cache_read_tokens": 26562,
+        "input_tokens": 34619,
+        "output_tokens": 1558,
+        "thinking_tokens": 895,
+        "total_tokens": 36177
+      },
+      "unique_tools": [
+        "list_databases",
+        "get_symbol_definition",
+        "search_code",
+        "search_docs"
+      ],
+      "verdict": "REAL_PASS",
+      "wall_ms": 21453.0
+    }
+  ],
+  "commit_sha": "057b49a549e0b64ff3554ecab92a474f69c4e0b3",
+  "dev_canary_ok": true,
+  "dev_canary_violations": [],
+  "effort": "medium",
+  "inputs_sha256": "6032b2a248b42a61e0c384c50e367a83f0357a2ca0ffeb17c60d992141f41ef1",
+  "isolation_mode": "Shadow Home (USERPROFILE+HOME) + --sandbox + ephemeral --settings + PreToolUse hook",
+  "label": "main-057b49a5",
+  "model": "gemini-4-hydrogen-medium",
+  "no_mcp": false,
+  "profiling": {
+    "mcp_calls_avg": 6.9,
+    "mcp_calls_p95": 13.0,
+    "payload_bytes_avg": 24607.6,
+    "payload_bytes_p95": 54685.0,
+    "round_trips_avg": 5.0,
+    "round_trips_p95": 6.0,
+    "server_ms_avg": 690.7,
+    "server_ms_p95": 938.0,
+    "total_tokens_avg": 32530.4,
+    "total_tokens_p95": 49194.0,
+    "wall_ms_avg": 24337.5,
+    "wall_ms_p95": 39125.0
+  },
+  "qrag_version": "0.2.0",
+  "ref": "057b49a549e0b64ff3554ecab92a474f69c4e0b3",
+  "total_cases": 10,
+  "verdict_counts": {
+    "AGENT_OR_FORMAT_FAIL": 0,
+    "FAKE_PASS": 0,
+    "PASS_OVER_BUDGET": 3,
+    "REAL_PASS": 4,
+    "RETRIEVAL_MISS": 3
+  }
+}
