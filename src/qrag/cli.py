@@ -629,10 +629,10 @@ def _timed_chunk_code_file(abs_p: Path) -> tuple[list, float]:
     return result, time.monotonic() - t0
 
 
-def _timed_parse_doc_file(abs_p: Path) -> tuple[list, float]:
+def _timed_parse_doc_file(abs_p: Path) -> tuple[tuple[list, list], float]:
     t0 = time.monotonic()
-    from .doc_parser import parse_doc_file
-    result = parse_doc_file(abs_p)
+    from .doc_parser import parse_doc_file_with_pages
+    result = parse_doc_file_with_pages(abs_p)
     return result, time.monotonic() - t0
 
 
@@ -765,6 +765,13 @@ def _flush_doc_batch(
     return stored
 
 
+def _flush_doc_pages(pending_pages: list, ddb_path: Path) -> None:
+    if not pending_pages:
+        return
+    from .database import insert_doc_pages_batch
+    insert_doc_pages_batch(ddb_path, pending_pages)
+
+
 def _consume_and_embed(
     q: queue.Queue,
     num_producers: int,
@@ -786,6 +793,7 @@ def _consume_and_embed(
     """
     pending_code: list = []
     pending_doc: list = []
+    pending_pages: list = []
     successful_code: set[tuple[str, str]] = set()
     successful_docs: set[tuple[str, str]] = set()
     code_stored = 0
@@ -860,10 +868,9 @@ def _consume_and_embed(
                 layout.on_error(abs_path, root, payload)
             continue
 
-        skipped = not payload
-        skip_reason = "zero_chunks" if skipped else ""
-
         if kind == _KIND_CODE:
+            skipped = not payload
+            skip_reason = "zero_chunks" if skipped else ""
             pending_code.extend(payload)
             successful_code.add((root, rel))
             lang = payload[0].language if payload else "unknown"
@@ -880,18 +887,25 @@ def _consume_and_embed(
                     abs_p = to_process[(root, rel)]  # type: ignore[index]
                     _upsert_code_manifest(db_path, [(rel, root, abs_p.stat().st_mtime, _sha256(abs_p))])  # type: ignore[arg-type]
         else:
-            pending_doc.extend(payload)
+            if isinstance(payload, tuple):
+                doc_sections, doc_pages = payload
+            else:
+                doc_sections, doc_pages = payload, []
+            skipped = not doc_sections
+            skip_reason = "zero_chunks" if skipped else ""
+            pending_doc.extend(doc_sections)
+            pending_pages.extend(doc_pages)
             successful_docs.add((root, rel))
             ext = Path(rel).suffix.lower().lstrip(".")
             lang = ext if ext in ("pdf", "html", "htm") else "doc"
             fr = _FileRecord(
                 path=abs_path, kind="doc", language=lang,
-                chunks=len(payload), elapsed=elapsed,
+                chunks=len(doc_sections), elapsed=elapsed,
                 skipped=skipped, skip_reason=skip_reason,
             )
             if _upsert_doc_manifest:
-                if payload:
-                    _doc_recv += len(payload)
+                if doc_sections:
+                    _doc_recv += len(doc_sections)
                     _manifest_docs.append((root, rel, _doc_recv))
                 else:
                     abs_p = to_process_docs[(root, rel)]  # type: ignore[index]
@@ -914,6 +928,8 @@ def _consume_and_embed(
             batch, pending_doc = pending_doc[:_CHECKPOINT_SIZE], pending_doc[_CHECKPOINT_SIZE:]
             t0 = time.monotonic()
             n = _flush_doc_batch(batch, ddb_path, device, precision, batch_size)
+            _flush_doc_pages(pending_pages, ddb_path)
+            pending_pages.clear()
             docs_stored += n
             _doc_flushed += len(batch)
             _flush_doc_manifest()
@@ -927,13 +943,18 @@ def _consume_and_embed(
         _code_flushed += len(pending_code)
         _flush_code_manifest()
         _emit_embed(n, time.monotonic() - t0)
-    if ddb_path and pending_doc:
+    if ddb_path and (pending_doc or pending_pages):
         t0 = time.monotonic()
-        n = _flush_doc_batch(pending_doc, ddb_path, device, precision, batch_size)
-        docs_stored += n
-        _doc_flushed += len(pending_doc)
+        n = 0
+        if pending_doc:
+            n = _flush_doc_batch(pending_doc, ddb_path, device, precision, batch_size)
+            docs_stored += n
+            _doc_flushed += len(pending_doc)
+        _flush_doc_pages(pending_pages, ddb_path)
+        pending_pages.clear()
         _flush_doc_manifest()
-        _emit_embed(n, time.monotonic() - t0)
+        if n:
+            _emit_embed(n, time.monotonic() - t0)
 
     return code_stored, docs_stored, successful_code, successful_docs, file_records
 
@@ -1448,8 +1469,9 @@ class _SearchGroup(click.Group):
 @cli.group("search", cls=_SearchGroup, invoke_without_command=True,
            context_settings={"allow_extra_args": True, "allow_interspersed_args": False})
 @click.option("--top-k", default=5, show_default=True, help="Number of results to return")
+@click.option("--json", "as_json", is_flag=True, help="Emit structured JSON output")
 @click.pass_context
-def search(ctx, top_k: int):
+def search(ctx, top_k: int, as_json: bool):
     """Search code and/or docs. Without a subcommand, searches all three."""
     if ctx.invoked_subcommand is not None:
         return
@@ -1460,40 +1482,48 @@ def search(ctx, top_k: int):
 
     query = " ".join(ctx.args)
 
-    # Search all three: code, docs, symbol (if exact match)
+    from .api import merge_code_results, merge_doc_results
     from .database import search_code as db_search_code, search_docs as db_search_docs, get_symbol as db_get_symbol
     from .embedder import embed_one
 
-    found_any = False
     with _spinner("Searching…"):
         q_emb = embed_one(query)
 
-    # Try exact symbol match first across all active code DBs
+    symbol_hit = None
     for code_db in code_db_paths():
         if code_db.exists():
-            result = db_get_symbol(code_db, query)
-            if result is not None:
-                click.echo(f"\n[SYMBOL] {result['symbol_name']}  ({result['type']})")
-                click.echo(f"File   : {result['file_path']}:{result['line_start']}-{result['line_end']}")
-                click.echo(f"\n{result['code_text']}")
-                found_any = True
+            symbol_hit = db_get_symbol(code_db, query)
+            if symbol_hit is not None:
                 break
 
-    # Search code across all active code DBs
     all_code: list[dict] = []
     for code_db in code_db_paths():
         if code_db.exists():
-            all_code.extend(db_search_code(code_db, q_emb, top_k=top_k))
-    all_code.sort(key=lambda r: r.get("similarity_score", 0), reverse=True)
-    seen_code: set[tuple] = set()
-    merged_code = []
-    for r in all_code:
-        key = (r.get("file_path"), r.get("line_start"))
-        if key not in seen_code:
-            seen_code.add(key)
-            merged_code.append(r)
-        if len(merged_code) >= top_k:
-            break
+            all_code.extend(db_search_code(code_db, q_emb, top_k=top_k, query_text=query))
+    merged_code = merge_code_results(all_code, top_k=top_k)
+
+    all_docs: list[dict] = []
+    for docs_db in docs_db_paths():
+        if docs_db.exists():
+            all_docs.extend(db_search_docs(docs_db, q_emb, top_k=top_k, query_text=query))
+    merged_docs = merge_doc_results(all_docs, top_k=top_k)
+
+    if as_json:
+        click.echo(json.dumps({
+            "query": query,
+            "symbol": symbol_hit,
+            "code": merged_code,
+            "docs": merged_docs,
+        }, indent=2))
+        return
+
+    found_any = False
+    if symbol_hit is not None:
+        click.echo(f"\n[SYMBOL] {symbol_hit['symbol_name']}  ({symbol_hit['type']})")
+        click.echo(f"File   : {symbol_hit['file_path']}:{symbol_hit['line_start']}-{symbol_hit['line_end']}")
+        click.echo(f"\n{symbol_hit['code_text']}")
+        found_any = True
+
     if merged_code:
         if found_any:
             click.echo("\n" + "="*70)
@@ -1505,21 +1535,6 @@ def search(ctx, top_k: int):
             )
         found_any = True
 
-    # Search docs across all active docs DBs
-    all_docs: list[dict] = []
-    for docs_db in docs_db_paths():
-        if docs_db.exists():
-            all_docs.extend(db_search_docs(docs_db, q_emb, top_k=top_k))
-    all_docs.sort(key=lambda r: r.get("similarity_score", 0), reverse=True)
-    seen_docs: set[tuple] = set()
-    merged_docs = []
-    for r in all_docs:
-        key = (r.get("source_path"), r.get("page_range"))
-        if key not in seen_docs:
-            seen_docs.add(key)
-            merged_docs.append(r)
-        if len(merged_docs) >= top_k:
-            break
     if merged_docs:
         if found_any:
             click.echo("\n" + "="*70)
@@ -1541,8 +1556,10 @@ def search(ctx, top_k: int):
 @search.command("code")
 @click.argument("query")
 @click.option("--top-k", default=5, show_default=True, help="Number of results to return")
-def search_code(query: str, top_k: int):
-    """Semantic search over indexed code chunks."""
+@click.option("--json", "as_json", is_flag=True, help="Emit structured JSON output")
+def search_code(query: str, top_k: int, as_json: bool):
+    """Hybrid BM25 + semantic search over indexed code chunks."""
+    from .api import merge_code_results
     from .database import search_code as db_search
     from .embedder import embed_one
 
@@ -1556,20 +1573,15 @@ def search_code(query: str, top_k: int):
     all_results: list[dict] = []
     for db in dbs:
         _logger.debug("search-code: query=%r top_k=%d db=%s", query, top_k, db)
-        all_results.extend(db_search(db, q_emb, top_k=top_k))
+        all_results.extend(db_search(db, q_emb, top_k=top_k, query_text=query))
 
-    all_results.sort(key=lambda r: r.get("similarity_score", 0), reverse=True)
-    seen: set[tuple] = set()
-    results = []
-    for r in all_results:
-        key = (r.get("file_path"), r.get("line_start"))
-        if key not in seen:
-            seen.add(key)
-            results.append(r)
-        if len(results) >= top_k:
-            break
+    results = merge_code_results(all_results, top_k=top_k)
 
     _logger.info("search-code: %d result(s) for query=%r across %d db(s)", len(results), query, len(dbs))
+
+    if as_json:
+        click.echo(json.dumps({"query": query, "results": results}, indent=2))
+        return
 
     if not results:
         click.echo("No results found.")
@@ -1583,12 +1595,13 @@ def search_code(query: str, top_k: int):
         )
 
 
-
 @search.command("docs")
 @click.argument("query")
 @click.option("--top-k", default=5, show_default=True, help="Number of results to return")
-def search_docs(query: str, top_k: int):
-    """Semantic search over indexed documentation sections."""
+@click.option("--json", "as_json", is_flag=True, help="Emit structured JSON output")
+def search_docs(query: str, top_k: int, as_json: bool):
+    """Hybrid BM25 + semantic search over indexed documentation sections."""
+    from .api import merge_doc_results
     from .database import search_docs as db_search
     from .embedder import embed_one
 
@@ -1602,20 +1615,15 @@ def search_docs(query: str, top_k: int):
     all_results: list[dict] = []
     for db in dbs:
         _logger.debug("search-docs: query=%r top_k=%d db=%s", query, top_k, db)
-        all_results.extend(db_search(db, q_emb, top_k=top_k))
+        all_results.extend(db_search(db, q_emb, top_k=top_k, query_text=query))
 
-    all_results.sort(key=lambda r: r.get("similarity_score", 0), reverse=True)
-    seen: set[tuple] = set()
-    results = []
-    for r in all_results:
-        key = (r.get("source_path"), r.get("page_range"))
-        if key not in seen:
-            seen.add(key)
-            results.append(r)
-        if len(results) >= top_k:
-            break
+    results = merge_doc_results(all_results, top_k=top_k)
 
     _logger.info("search-docs: %d result(s) for query=%r across %d db(s)", len(results), query, len(dbs))
+
+    if as_json:
+        click.echo(json.dumps({"query": query, "results": results}, indent=2))
+        return
 
     if not results:
         click.echo("No results found.")
@@ -1631,10 +1639,10 @@ def search_docs(query: str, top_k: int):
         )
 
 
-
 @search.command("symbol")
 @click.argument("name")
-def search_symbol(name: str):
+@click.option("--json", "as_json", is_flag=True, help="Emit structured JSON output")
+def search_symbol(name: str, as_json: bool):
     """Look up exact symbol definition by name."""
     from .database import get_symbol as db_get_symbol
 
@@ -1649,14 +1657,95 @@ def search_symbol(name: str):
         if result is not None:
             break
     if result is None:
-        click.echo(f"Symbol '{name}' not found.")
+        if as_json:
+            click.echo(json.dumps({"error": f"Symbol '{name}' not found"}))
+        else:
+            click.echo(f"Symbol '{name}' not found.")
         sys.exit(1)
+
+    if as_json:
+        click.echo(json.dumps(result, indent=2))
+        return
 
     click.echo(
         f"Symbol : {result['symbol_name']}  ({result['type']})\n"
         f"File   : {result['file_path']}:{result['line_start']}-{result['line_end']}\n"
         f"\n{result['code_text']}"
     )
+
+
+@search.command("register")
+@click.option("--address", default=None, help="Physical register address (e.g. 0x43000030)")
+@click.option("--name", "register_name", default=None, help="Register name or substring")
+@click.option("--base", "base_address", default=None, help="Base address (e.g. 0x43000000)")
+@click.option("--offset", default=None, help="Offset (e.g. 0x30)")
+@click.option("--soc", default=None, help="Optional SoC/module filter")
+@click.option("--value", default=None, help="Optional register value to decode against bitfields")
+@click.option("--json", "as_json", is_flag=True, help="Emit structured JSON output")
+def search_register(
+    address: str | None,
+    register_name: str | None,
+    base_address: str | None,
+    offset: str | None,
+    soc: str | None,
+    value: str | None,
+    as_json: bool,
+):
+    """Look up hardware register definitions and optionally decode a raw value."""
+    from .api import fanout_lookup_register
+
+    code_dbs = [p for p in code_db_paths() if p.exists()]
+    docs_dbs = [p for p in docs_db_paths() if p.exists()]
+    if not code_dbs and not docs_dbs:
+        click.echo("No active databases. Run `qrag ai active <version>` first.", err=True)
+        sys.exit(1)
+
+    result = fanout_lookup_register(
+        code_dbs,
+        docs_dbs,
+        address=address,
+        soc=soc,
+        register_name=register_name,
+        base_address=base_address,
+        offset=offset,
+        value=value,
+    )
+    if as_json:
+        click.echo(json.dumps(result, indent=2))
+        return
+
+    click.echo(json.dumps(result, indent=2))
+
+
+@search.command("page")
+@click.argument("doc_name")
+@click.argument("page_number", type=int)
+@click.option("--padding", default=0, show_default=True, help="Surrounding pages to include (0-5)")
+@click.option("--json", "as_json", is_flag=True, help="Emit structured JSON output")
+def search_page(doc_name: str, page_number: int, padding: int, as_json: bool):
+    """Retrieve contiguous PDF page text for DOC_NAME around PAGE_NUMBER."""
+    from .api import fanout_get_page_context
+
+    docs_dbs = [p for p in docs_db_paths() if p.exists()]
+    if not docs_dbs:
+        click.echo("No active docs databases. Run `qrag ai active <version>` first.", err=True)
+        sys.exit(1)
+
+    res = fanout_get_page_context(
+        docs_dbs, doc_name=doc_name, page_number=page_number, padding_pages=padding
+    )
+    if res is None:
+        click.echo(f"No pages found for '{doc_name}' around page {page_number}.", err=True)
+        sys.exit(1)
+
+    if as_json:
+        click.echo(json.dumps(res, indent=2))
+        return
+
+    for p in res.get("pages", []):
+        label = f"Page {p['page_number']}" if "page_number" in p else f"Pages {p.get('page_range', '')}"
+        click.echo(f"\n=== {res['doc_name']} ({label}) ===")
+        click.echo(p["content"])
 
 
 # ---------------------------------------------------------------------------
