@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import shutil
 from dataclasses import dataclass
@@ -22,16 +23,33 @@ from tests.e2e.mcp_spy import McpTraceSummary
 from tests.e2e.sandbox import CanaryReport
 
 
-REPORTS_ROOT = Path(__file__).resolve().parent / "reports"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+E2E_ROOT = Path(__file__).resolve().parent
+REPORTS_ROOT = E2E_ROOT / "reports"
 _TEMP_PATH_RE = re.compile(
-    r"(?:[A-Za-z]:)?[\\/][^\s\"']*?qrag-e2e[\\/][A-Za-z0-9_-]+",
+    r"(?:[A-Za-z]:)?(?:\\\\|\\|/)[^\s\"']*?qrag-e2e(?:\\\\|\\|/)[A-Za-z0-9_-]+",
     re.IGNORECASE,
 )
 
 
+def _escape_variants(path_str: str) -> list[str]:
+    p = Path(path_str)
+    variants = {
+        str(p),
+        p.as_posix(),
+        str(p).replace("\\", "\\\\"),
+    }
+    return sorted(variants, key=len, reverse=True)
+
+
 def scrub_sandbox_paths(text: str) -> str:
-    """Replace ephemeral sandbox root paths with deterministic <SANDBOX> token."""
-    return _TEMP_PATH_RE.sub("<SANDBOX>", text)
+    """Replace ephemeral sandbox, repo, and host home paths with deterministic tokens."""
+    out = _TEMP_PATH_RE.sub("<SANDBOX>", text)
+    for variant in _escape_variants(str(REPO_ROOT)):
+        out = re.sub(re.escape(variant), "<REPO>", out, flags=re.IGNORECASE)
+    for variant in _escape_variants(str(Path.home())):
+        out = re.sub(re.escape(variant), "<HOST_HOME>", out, flags=re.IGNORECASE)
+    return out
 
 
 def _p95(values: list[float]) -> float:
@@ -81,12 +99,16 @@ def _verdict_badge(verdict: str) -> str:
     return f"`{badges.get(verdict, verdict)}`"
 
 
-def _render_case_md(bundle: CaseReportBundle, meta: RunMetadata) -> str:
+def _render_case_md(bundle: CaseReportBundle, meta: RunMetadata, case_md_path: Path) -> str:
     ev = bundle.evaluation
     ar = bundle.agent_res
     tr = bundle.trace
     spec = bundle.case_spec
 
+    def _rel_link(target: Path) -> str:
+        return Path(os.path.relpath(target, case_md_path.parent)).as_posix()
+
+    case_yaml_target = REPO_ROOT / bundle.case_yaml_rel
     lines: list[str] = [
         f"# {ev.case_id} — {ev.title}",
         "",
@@ -96,11 +118,12 @@ def _render_case_md(bundle: CaseReportBundle, meta: RunMetadata) -> str:
         "",
         "## Inputs & Provenance Links",
         "",
-        f"- Case Spec: [`{bundle.case_yaml_rel}`](../../../../{bundle.case_yaml_rel})",
+        f"- Case Spec: [`{bundle.case_yaml_rel}`]({_rel_link(case_yaml_target)})",
     ]
     for rel in spec.get("input_files", []):
         sha = meta.input_file_hashes.get(rel, "unknown")
-        lines.append(f"- Input: [`inputs/{rel}`](../../../inputs/{rel}) (`sha256:{sha[:16]}`)")
+        input_target = E2E_ROOT / "inputs" / rel
+        lines.append(f"- Input: [`inputs/{rel}`]({_rel_link(input_target)}) (`sha256:{sha[:16]}`)")
 
     lines.extend([
         "",
@@ -169,10 +192,10 @@ def _render_case_md(bundle: CaseReportBundle, meta: RunMetadata) -> str:
         "",
         "## Sandbox & Anti-Cheat Audit",
         "",
-        f"- Isolation Mode: `{ar.isolation_mode or meta.isolation_mode}`",
+        f"- Isolation Mode: `{scrub_sandbox_paths(ar.isolation_mode or meta.isolation_mode)}`",
         f"- Non-SUT Tool Calls: `{ar.non_sut_tool_calls}`",
-        f"- Denied Attempts: `{ar.denied_attempts}`",
-        f"- Cheat Reasons: `{ev.cheat_reasons}`",
+        f"- Denied Attempts: `{[scrub_sandbox_paths(d) for d in ar.denied_attempts]}`",
+        f"- Cheat Reasons: `{[scrub_sandbox_paths(r) for r in ev.cheat_reasons]}`",
         f"- Missing Provenance Tokens: `{ev.missing_provenance}`",
         f"- Missing Required Tools: `{ev.missing_required_tools}`",
         f"- Dev Canary Status: `{'PASS' if meta.canary.ok else 'FAIL'}`",
@@ -180,9 +203,9 @@ def _render_case_md(bundle: CaseReportBundle, meta: RunMetadata) -> str:
         "## Path Guardrails Audit",
         "",
         "- **Allowed Paths:** `<SANDBOX>/agent-workspace/**`, `mcp(qrag/*)`",
-        "- **Blocked Path Patterns:** `D:/p/**`, `C:/Users/islam/orca/workspaces/**`, `C:/Users/islam/.qrag/**`, `C:/Users/islam/.gemini/**`, `C:/Users/islam/.local/**`, `C:/Users/islam/.orca/**`, `<SANDBOX>/{qrag_home,fixtures,src,venv,traces,agy_home,stage_docs}/**`",
+        "- **Blocked Path Patterns:** `D:/p/**`, `<HOST_HOME>/orca/workspaces/**`, `<REPO>/**`, `<HOST_HOME>/.qrag/**`, `<HOST_HOME>/.gemini/**`, `<HOST_HOME>/.local/**`, `<HOST_HOME>/.orca/**`, `<SANDBOX>/{qrag_home,fixtures,src,venv,traces,agy_home,stage_docs}/**`",
         f"- **Guardrail Checks:** `{ev.guardrail_checks}`",
-        f"- **Guardrail Violations:** `{len(ev.guardrail_violations)}` (`{ev.guardrail_violations}`)",
+        f"- **Guardrail Violations:** `{len(ev.guardrail_violations)}` (`{[scrub_sandbox_paths(v) for v in ev.guardrail_violations]}`)",
         "",
     ])
     return "\n".join(lines)
@@ -235,11 +258,11 @@ def build_summary_dict(bundles: list[CaseReportBundle], meta: RunMetadata) -> di
             },
             "wall_ms": round(b.agent_res.wall_ms, 1),
             "server_ms": round(b.trace.total_server_ms, 1),
-            "cheat_reasons": b.evaluation.cheat_reasons,
+            "cheat_reasons": [scrub_sandbox_paths(r) for r in b.evaluation.cheat_reasons],
             "missing_provenance": b.evaluation.missing_provenance,
             "budget_exceeded": b.evaluation.budget_exceeded,
             "guardrail_checks": b.evaluation.guardrail_checks,
-            "guardrail_violations": b.evaluation.guardrail_violations,
+            "guardrail_violations": [scrub_sandbox_paths(v) for v in b.evaluation.guardrail_violations],
         })
 
     return {
@@ -323,6 +346,29 @@ def _render_summary_md(summary: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _write_report_dir(
+    target_dir: Path,
+    bundles: list[CaseReportBundle],
+    meta: RunMetadata,
+    summary: dict[str, Any],
+) -> None:
+    cases_dir = target_dir / "cases"
+    if target_dir.exists():
+        shutil.rmtree(target_dir)
+    cases_dir.mkdir(parents=True, exist_ok=True)
+
+    (target_dir / "summary.json").write_text(
+        json.dumps(summary, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    (target_dir / "SUMMARY.md").write_text(_render_summary_md(summary), encoding="utf-8")
+
+    for b in bundles:
+        cid = b.evaluation.case_id
+        case_md_path = cases_dir / f"{cid}.md"
+        case_md_path.write_text(_render_case_md(b, meta, case_md_path), encoding="utf-8")
+
+
 def write_version_report(
     bundles: list[CaseReportBundle],
     meta: RunMetadata,
@@ -332,27 +378,12 @@ def write_version_report(
 ) -> Path:
     """Write immutable versioned report directory (and optionally update latest/)."""
     version_dir = reports_root / "versions" / meta.label
-    cases_dir = version_dir / "cases"
-    if version_dir.exists():
-        shutil.rmtree(version_dir)
-    cases_dir.mkdir(parents=True, exist_ok=True)
-
     summary = build_summary_dict(bundles, meta)
-    (version_dir / "summary.json").write_text(
-        json.dumps(summary, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-    (version_dir / "SUMMARY.md").write_text(_render_summary_md(summary), encoding="utf-8")
-
-    for b in bundles:
-        cid = b.evaluation.case_id
-        (cases_dir / f"{cid}.md").write_text(_render_case_md(b, meta), encoding="utf-8")
+    _write_report_dir(version_dir, bundles, meta, summary)
 
     if update_latest:
         latest_dir = reports_root / "latest"
-        if latest_dir.exists():
-            shutil.rmtree(latest_dir)
-        shutil.copytree(version_dir, latest_dir)
+        _write_report_dir(latest_dir, bundles, meta, summary)
 
     return version_dir
 

@@ -26,15 +26,15 @@ cases:
   - id: case_05b_db_lifecycle_switch
     title: "Multi-DB list_databases / set_active_databases / reset_active_databases"
     dbs: ["kestrel-main", "kestrel-extra"]
-    active_dbs: ["kestrel-main"]
+    active_dbs: ["kestrel-main", "kestrel-extra"]
     input_files:
       - "pdfs/kestrel_x9_extra_trim.pdf"
     prompt: |
       Using only the qrag MCP tools:
       1. List available databases with `list_databases`.
-      2. Activate `kestrel-extra` using `set_active_databases` so you can query `AUX_TRIM_CRC_904`.
+      2. Narrow the active scope to `kestrel-extra` using `set_active_databases` so you query only `kestrel-extra` for `AUX_TRIM_CRC_904`.
       3. Retrieve the hex value of `AUX_TRIM_CRC_904`.
-      4. Call `reset_active_databases` when finished.
+      4. Call `reset_active_databases` when finished to restore the default active databases.
       Return the exact JSON matching the schema.
     schema:
       type: object

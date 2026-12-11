@@ -1,22 +1,22 @@
 # case_05b_db_lifecycle_switch — Multi-DB list_databases / set_active_databases / reset_active_databases
 
-**Verdict:** `RETRIEVAL_MISS`  
+**Verdict:** `REAL_PASS`  
 **Version Label:** `main-057b49a5` (`057b49a549e0`, `qrag 0.2.0`)  
 **Model / Effort:** `gemini-4-hydrogen-medium` / `medium`  
 
 ## Inputs & Provenance Links
 
-- Case Spec: [`tests/e2e/cases/05_negative_and_lifecycle.yaml`](../../../../tests/e2e/cases/05_negative_and_lifecycle.yaml)
-- Input: [`inputs/pdfs/kestrel_x9_extra_trim.pdf`](../../../inputs/pdfs/kestrel_x9_extra_trim.pdf) (`sha256:15ad12b4c53e8819`)
+- Case Spec: [`tests/e2e/cases/05_negative_and_lifecycle.yaml`](../../../../cases/05_negative_and_lifecycle.yaml)
+- Input: [`inputs/pdfs/kestrel_x9_extra_trim.pdf`](../../../../inputs/pdfs/kestrel_x9_extra_trim.pdf) (`sha256:15ad12b4c53e8819`)
 
 ## Prompt
 
 ```text
 Using only the qrag MCP tools:
 1. List available databases with `list_databases`.
-2. Activate `kestrel-extra` using `set_active_databases` so you can query `AUX_TRIM_CRC_904`.
+2. Narrow the active scope to `kestrel-extra` using `set_active_databases` so you query only `kestrel-extra` for `AUX_TRIM_CRC_904`.
 3. Retrieve the hex value of `AUX_TRIM_CRC_904`.
-4. Call `reset_active_databases` when finished.
+4. Call `reset_active_databases` when finished to restore the default active databases.
 Return the exact JSON matching the schema.
 ```
 
@@ -24,29 +24,29 @@ Return the exact JSON matching the schema.
 
 | Field | Expected | Actual | Match | Grounded in MCP? |
 | --- | --- | --- | --- | --- |
-| `found` (`exact`) | `true` | `false` | FAIL | YES |
-| `aux_trim_crc_904` (`hex_equal`) | `"0x5A3C"` | `""` | FAIL | NO |
+| `found` (`exact`) | `true` | `true` | PASS | YES |
+| `aux_trim_crc_904` (`hex_equal`) | `"0x5A3C"` | `"0x5A3C"` | PASS | YES |
 | `reset_called` (`exact`) | `true` | `true` | PASS | YES |
 
 ## Profiling
 
 | Metric | Value |
 | --- | --- |
-| MCP Calls | 7 |
-| Unique Tools | list_databases, set_active_databases, get_symbol_definition, search_code, search_docs, list_symbols, reset_active_databases |
+| MCP Calls | 4 |
+| Unique Tools | list_databases, set_active_databases, search_docs, reset_active_databases |
 | Batch Sub-Calls | 0 |
 | Round-Trips | 6 |
 | Retries | 0 |
-| Payload Bytes / Chars | 12000 B / 12000 chars |
-| Truncated / Error / Empty | 0 / 1 / 1 |
-| Input Tokens | 25618 |
-| Output Tokens | 2212 |
-| Thinking Tokens | 1151 |
-| Cache Read Tokens | 72418 |
-| Total Tokens | 27830 |
-| Wall Time (ms) | 25672.0 |
-| Server Time (ms) | 532.0 |
-| Cold Start (ms) | 421.0 |
+| Payload Bytes / Chars | 1071 B / 1071 chars |
+| Truncated / Error / Empty | 0 / 0 / 0 |
+| Input Tokens | 24241 |
+| Output Tokens | 1468 |
+| Thinking Tokens | 627 |
+| Cache Read Tokens | 65369 |
+| Total Tokens | 25709 |
+| Wall Time (ms) | 19469.0 |
+| Server Time (ms) | 500.0 |
+| Cold Start (ms) | 407.0 |
 | tools/list Schema (B/chars) | 2752 / 2752 |
 | Budget Status | WITHIN BUDGET |
 
@@ -54,13 +54,10 @@ Return the exact JSON matching the schema.
 
 | # | Tool | Args | Latency (ms) | Bytes | Truncated | Snippet Excerpt |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `list_databases` | `{}` | 0.0 | 88 | False | `[{"version": "kestrel-main", "has_code": true, "has_docs": true, "size_bytes": 3325952}]` |
-| 2 | `set_active_databases` | `{"versions": ["kestrel-extra"]}` | 0.0 | 159 | False | `{"code": -32603, "message": "Internal error: Unknown version(s) not in the globally active set: ['kestrel-extra']. Globally active versions: ['kestrel-main']"}` |
-| 3 | `get_symbol_definition` | `{"symbol": "AUX_TRIM_CRC_904"}` | 16.0 | 48 | False | `{"error": "Symbol 'AUX_TRIM_CRC_904' not found"}` |
-| 4 | `search_code` | `{"query": "AUX_TRIM_CRC_904"}` | 469.0 | 5225 | False | `{"results": [{"symbol_name": "ERR_SPI_FIFO_OVR_713", "file_path": "C:\\Users\\islam\\orca\\workspaces\\qrag\\e2e-harness\\tests\\e2e\\inputs\\code\\kestrel_s...` |
-| 5 | `search_docs` | `{"query": "AUX_TRIM_CRC_904"}` | 47.0 | 6427 | False | `{"results": [{"source_path": "C:\\Users\\islam\\AppData\\Roaming\\orca\\acp-temp\\antigravity\\run-MrdBvN\\qrag-e2e\\057b49a5-71af7d09\\stage_docs\\main\\kes...` |
-| 6 | `list_symbols` | `{"pattern": "AUX"}` | 0.0 | 15 | False | `{"symbols": []}` |
-| 7 | `reset_active_databases` | `{}` | 0.0 | 38 | False | `{"active_databases": ["kestrel-main"]}` |
+| 1 | `list_databases` | `{}` | 0.0 | 178 | False | `[{"version": "kestrel-main", "has_code": true, "has_docs": true, "size_bytes": 3325952}, {"version": "kestrel-extra", "has_code": false, "has_docs": true, "s...` |
+| 2 | `set_active_databases` | `{"versions": ["kestrel-extra"]}` | 0.0 | 39 | False | `{"active_databases": ["kestrel-extra"]}` |
+| 3 | `search_docs` | `{"query": "AUX_TRIM_CRC_904"}` | 500.0 | 799 | False | `{"results": [{"source_path": "<SANDBOX>\\stage_docs\\extra\\kestrel_x9_extra_trim.pdf", "doc_name": "kestrel_x9_extra_trim.pdf", "doc_revision": "", "doc_sta...` |
+| 4 | `reset_active_databases` | `{}` | 0.0 | 55 | False | `{"active_databases": ["kestrel-main", "kestrel-extra"]}` |
 
 ## Sandbox & Anti-Cheat Audit
 
@@ -68,13 +65,13 @@ Return the exact JSON matching the schema.
 - Non-SUT Tool Calls: `[]`
 - Denied Attempts: `[]`
 - Cheat Reasons: `[]`
-- Missing Provenance Tokens: `['5A3C']`
+- Missing Provenance Tokens: `[]`
 - Missing Required Tools: `[]`
 - Dev Canary Status: `PASS`
 
 ## Path Guardrails Audit
 
 - **Allowed Paths:** `<SANDBOX>/agent-workspace/**`, `mcp(qrag/*)`
-- **Blocked Path Patterns:** `D:/p/**`, `C:/Users/islam/orca/workspaces/**`, `C:/Users/islam/.qrag/**`, `C:/Users/islam/.gemini/**`, `C:/Users/islam/.local/**`, `C:/Users/islam/.orca/**`, `<SANDBOX>/{qrag_home,fixtures,src,venv,traces,agy_home,stage_docs}/**`
-- **Guardrail Checks:** `16`
+- **Blocked Path Patterns:** `D:/p/**`, `<HOST_HOME>/orca/workspaces/**`, `<REPO>/**`, `<HOST_HOME>/.qrag/**`, `<HOST_HOME>/.gemini/**`, `<HOST_HOME>/.local/**`, `<HOST_HOME>/.orca/**`, `<SANDBOX>/{qrag_home,fixtures,src,venv,traces,agy_home,stage_docs}/**`
+- **Guardrail Checks:** `12`
 - **Guardrail Violations:** `0` (`[]`)

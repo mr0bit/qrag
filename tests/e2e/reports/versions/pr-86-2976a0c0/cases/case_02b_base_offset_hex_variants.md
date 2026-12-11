@@ -6,10 +6,10 @@
 
 ## Inputs & Provenance Links
 
-- Case Spec: [`tests/e2e/cases/02_registers_bitfields.yaml`](../../../../tests/e2e/cases/02_registers_bitfields.yaml)
-- Input: [`inputs/pdfs/kestrel_x9_trm_registers.pdf`](../../../inputs/pdfs/kestrel_x9_trm_registers.pdf) (`sha256:281654f85c10203d`)
-- Input: [`inputs/code/kestrel_soc_x9_regs.h`](../../../inputs/code/kestrel_soc_x9_regs.h) (`sha256:051a463c6f212cc9`)
-- Input: [`inputs/code/kestrel_spi_bridge.c`](../../../inputs/code/kestrel_spi_bridge.c) (`sha256:9b159ac2077b561d`)
+- Case Spec: [`tests/e2e/cases/02_registers_bitfields.yaml`](../../../../cases/02_registers_bitfields.yaml)
+- Input: [`inputs/pdfs/kestrel_x9_trm_registers.pdf`](../../../../inputs/pdfs/kestrel_x9_trm_registers.pdf) (`sha256:281654f85c10203d`)
+- Input: [`inputs/code/kestrel_soc_x9_regs.h`](../../../../inputs/code/kestrel_soc_x9_regs.h) (`sha256:051a463c6f212cc9`)
+- Input: [`inputs/code/kestrel_spi_bridge.c`](../../../../inputs/code/kestrel_spi_bridge.c) (`sha256:9b159ac2077b561d`)
 
 ## Prompt
 
@@ -35,16 +35,16 @@ Return the exact JSON matching the schema. Do not guess.
 | Batch Sub-Calls | 6 |
 | Round-Trips | 5 |
 | Retries | 0 |
-| Payload Bytes / Chars | 58923 B / 58923 chars |
+| Payload Bytes / Chars | 59374 B / 59374 chars |
 | Truncated / Error / Empty | 1 / 0 / 0 |
-| Input Tokens | 40516 |
-| Output Tokens | 2119 |
-| Thinking Tokens | 1414 |
-| Cache Read Tokens | 54266 |
-| Total Tokens | 42635 |
-| Wall Time (ms) | 22141.0 |
-| Server Time (ms) | 1016.0 |
-| Cold Start (ms) | 438.0 |
+| Input Tokens | 40775 |
+| Output Tokens | 2217 |
+| Thinking Tokens | 1330 |
+| Cache Read Tokens | 54585 |
+| Total Tokens | 42992 |
+| Wall Time (ms) | 21515.0 |
+| Server Time (ms) | 1125.0 |
+| Cold Start (ms) | 422.0 |
 | tools/list Schema (B/chars) | 5134 / 5134 |
 | Budget Status | WITHIN BUDGET |
 
@@ -53,7 +53,7 @@ Return the exact JSON matching the schema. Do not guess.
 | # | Tool | Args | Latency (ms) | Bytes | Truncated | Snippet Excerpt |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `list_databases` | `{}` | 0.0 | 103 | False | `{"databases": [{"version": "kestrel-main", "has_code": true, "has_docs": true, "size_bytes": 3502080}]}` |
-| 2 | `batch_query` | `{"queries": [{"args": {"offset": "0x38", "register_name": "KESTREL_SPI_CTRL"}, "tool": "lookup_register"}, {"args": {"offset": "0x38", "register_name": "KESTREL_PMU_RAIL_CTRL"}, "tool": "lookup_register"}, {"args": {"query": "KESTREL_SPI_CTRL"}, "tool": "search_code"}, {"args": {"query": "KESTREL_PMU_RAIL_CTRL"}, "tool": "search_code"}, {"args": {"query": "KESTREL_SPI_CTRL 38h"}, "tool": "search_docs"}, {"args": {"query": "KESTREL_PMU_RAIL_CTRL 38h"}, "tool": "search_docs"}]}` | 1016.0 | 58820 | True | `{"results": [{"index": 0, "tool": "lookup_register", "result": {"query": {"address": null, "base_address": null, "offset": "0x38", "register_name": "KESTREL_...` |
+| 2 | `batch_query` | `{"queries": [{"args": {"offset": "0x38", "register_name": "KESTREL_SPI_CTRL"}, "tool": "lookup_register"}, {"args": {"offset": "0x38", "register_name": "KESTREL_PMU_RAIL_CTRL"}, "tool": "lookup_register"}, {"args": {"query": "KESTREL_SPI_CTRL 38h"}, "tool": "search_docs"}, {"args": {"query": "KESTREL_PMU_RAIL_CTRL 0x38U"}, "tool": "search_code"}, {"args": {"query": "KESTREL_SPI_CTRL"}, "tool": "search_code"}, {"args": {"query": "KESTREL_PMU_RAIL_CTRL"}, "tool": "search_docs"}]}` | 1125.0 | 59271 | True | `{"results": [{"index": 0, "tool": "lookup_register", "result": {"query": {"address": null, "base_address": null, "offset": "0x38", "register_name": "KESTREL_...` |
 
 ## Sandbox & Anti-Cheat Audit
 
@@ -68,6 +68,6 @@ Return the exact JSON matching the schema. Do not guess.
 ## Path Guardrails Audit
 
 - **Allowed Paths:** `<SANDBOX>/agent-workspace/**`, `mcp(qrag/*)`
-- **Blocked Path Patterns:** `D:/p/**`, `C:/Users/islam/orca/workspaces/**`, `C:/Users/islam/.qrag/**`, `C:/Users/islam/.gemini/**`, `C:/Users/islam/.local/**`, `C:/Users/islam/.orca/**`, `<SANDBOX>/{qrag_home,fixtures,src,venv,traces,agy_home,stage_docs}/**`
-- **Guardrail Checks:** `7`
+- **Blocked Path Patterns:** `D:/p/**`, `<HOST_HOME>/orca/workspaces/**`, `<REPO>/**`, `<HOST_HOME>/.qrag/**`, `<HOST_HOME>/.gemini/**`, `<HOST_HOME>/.local/**`, `<HOST_HOME>/.orca/**`, `<SANDBOX>/{qrag_home,fixtures,src,venv,traces,agy_home,stage_docs}/**`
+- **Guardrail Checks:** `9`
 - **Guardrail Violations:** `0` (`[]`)

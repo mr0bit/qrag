@@ -6,9 +6,9 @@
 
 ## Inputs & Provenance Links
 
-- Case Spec: [`tests/e2e/cases/01_pdf_tables.yaml`](../../../../tests/e2e/cases/01_pdf_tables.yaml)
-- Input: [`inputs/pdfs/kestrel_x9_long_table.pdf`](../../../inputs/pdfs/kestrel_x9_long_table.pdf) (`sha256:f21234928e7f90f9`)
-- Input: [`inputs/docs_text/kestrel_x9_long_table.source.md`](../../../inputs/docs_text/kestrel_x9_long_table.source.md) (`sha256:5660214b734401b7`)
+- Case Spec: [`tests/e2e/cases/01_pdf_tables.yaml`](../../../../cases/01_pdf_tables.yaml)
+- Input: [`inputs/pdfs/kestrel_x9_long_table.pdf`](../../../../inputs/pdfs/kestrel_x9_long_table.pdf) (`sha256:f21234928e7f90f9`)
+- Input: [`inputs/docs_text/kestrel_x9_long_table.source.md`](../../../../inputs/docs_text/kestrel_x9_long_table.source.md) (`sha256:5660214b734401b7`)
 
 ## Prompt
 
@@ -30,43 +30,45 @@ Return the exact JSON matching the schema. Do not guess.
 
 | Metric | Value |
 | --- | --- |
-| MCP Calls | 8 |
-| Unique Tools | list_databases, search_docs, search_code, list_symbols |
+| MCP Calls | 10 |
+| Unique Tools | list_databases, search_docs, search_code |
 | Batch Sub-Calls | 0 |
-| Round-Trips | 5 |
+| Round-Trips | 6 |
 | Retries | 0 |
-| Payload Bytes / Chars | 34562 B / 34562 chars |
-| Truncated / Error / Empty | 0 / 0 / 1 |
-| Input Tokens | 33771 |
-| Output Tokens | 3224 |
-| Thinking Tokens | 2338 |
-| Cache Read Tokens | 79259 |
-| Total Tokens | 36995 |
-| Wall Time (ms) | 29250.0 |
-| Server Time (ms) | 718.0 |
-| Cold Start (ms) | 422.0 |
+| Payload Bytes / Chars | 54685 B / 54685 chars |
+| Truncated / Error / Empty | 0 / 0 / 0 |
+| Input Tokens | 42056 |
+| Output Tokens | 2922 |
+| Thinking Tokens | 2023 |
+| Cache Read Tokens | 98666 |
+| Total Tokens | 44978 |
+| Wall Time (ms) | 26469.0 |
+| Server Time (ms) | 938.0 |
+| Cold Start (ms) | 407.0 |
 | tools/list Schema (B/chars) | 2752 / 2752 |
-| Budget Status | WITHIN BUDGET |
+| Budget Status | OVER BUDGET: mcp_calls=10 > 8 |
 
 ## Normalized MCP Call Trace
 
 | # | Tool | Args | Latency (ms) | Bytes | Truncated | Snippet Excerpt |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `list_databases` | `{}` | 0.0 | 88 | False | `[{"version": "kestrel-main", "has_code": true, "has_docs": true, "size_bytes": 3325952}]` |
-| 2 | `search_docs` | `{"query": "KSL_PIN_MUX_075 KESTREL_SOC_X9 pin multiplexer table"}` | 485.0 | 6423 | False | `{"results": [{"source_path": "C:\\Users\\islam\\AppData\\Roaming\\orca\\acp-temp\\antigravity\\run-MrdBvN\\qrag-e2e\\057b49a5-71af7d09\\stage_docs\\main\\kes...` |
-| 3 | `search_docs` | `{"query": "KSL_PIN_MUX_120 KESTREL_SOC_X9 pin multiplexer table"}` | 46.0 | 6422 | False | `{"results": [{"source_path": "C:\\Users\\islam\\AppData\\Roaming\\orca\\acp-temp\\antigravity\\run-MrdBvN\\qrag-e2e\\057b49a5-71af7d09\\stage_docs\\main\\kes...` |
-| 4 | `search_docs` | `{"query": "KESTREL_SOC_X9 footnote [1] external pull resistor"}` | 47.0 | 6401 | False | `{"results": [{"source_path": "C:\\Users\\islam\\AppData\\Roaming\\orca\\acp-temp\\antigravity\\run-MrdBvN\\qrag-e2e\\057b49a5-71af7d09\\stage_docs\\main\\kes...` |
-| 5 | `search_code` | `{"query": "KSL_PIN_MUX_075"}` | 47.0 | 4395 | False | `{"results": [{"symbol_name": "KESTREL_PMU_RAIL_CTRL", "file_path": "C:\\Users\\islam\\orca\\workspaces\\qrag\\e2e-harness\\tests\\e2e\\inputs\\code\\kestrel_...` |
-| 6 | `search_code` | `{"query": "KSL_PIN_MUX_120"}` | 46.0 | 4395 | False | `{"results": [{"symbol_name": "KESTREL_PMU_RAIL_CTRL", "file_path": "C:\\Users\\islam\\orca\\workspaces\\qrag\\e2e-harness\\tests\\e2e\\inputs\\code\\kestrel_...` |
-| 7 | `search_docs` | `{"query": "pull resistor footnote [1] KSL_PIN_MUX"}` | 47.0 | 6423 | False | `{"results": [{"source_path": "C:\\Users\\islam\\AppData\\Roaming\\orca\\acp-temp\\antigravity\\run-MrdBvN\\qrag-e2e\\057b49a5-71af7d09\\stage_docs\\main\\kes...` |
-| 8 | `list_symbols` | `{"pattern": "*"}` | 0.0 | 15 | False | `{"symbols": []}` |
+| 2 | `search_docs` | `{"query": "KSL_PIN_MUX_075 KSL_PIN_MUX_120 KESTREL_SOC_X9 pin multiplexer"}` | 485.0 | 6423 | False | `{"results": [{"source_path": "<SANDBOX>\\stage_docs\\main\\kestrel_x9_long_table.pdf", "doc_name": "kestrel_x9_long_table.pdf", "doc_revision": "", "doc_stat...` |
+| 3 | `search_docs` | `{"query": "KSL_PIN_MUX_075"}` | 47.0 | 6421 | False | `{"results": [{"source_path": "<SANDBOX>\\stage_docs\\main\\kestrel_x9_long_table.pdf", "doc_name": "kestrel_x9_long_table.pdf", "doc_revision": "", "doc_stat...` |
+| 4 | `search_docs` | `{"query": "KSL_PIN_MUX_120"}` | 62.0 | 6419 | False | `{"results": [{"source_path": "<SANDBOX>\\stage_docs\\main\\kestrel_x9_long_table.pdf", "doc_name": "kestrel_x9_long_table.pdf", "doc_revision": "", "doc_stat...` |
+| 5 | `search_docs` | `{"query": "footnote [1] external pull resistor KSL_PIN_MUX"}` | 63.0 | 6421 | False | `{"results": [{"source_path": "<SANDBOX>\\stage_docs\\main\\kestrel_x9_long_table.pdf", "doc_name": "kestrel_x9_long_table.pdf", "doc_revision": "", "doc_stat...` |
+| 6 | `search_code` | `{"query": "KSL_PIN_MUX_075 KSL_PIN_MUX_120"}` | 47.0 | 4395 | False | `{"results": [{"symbol_name": "KESTREL_PMU_RAIL_CTRL", "file_path": "<REPO>\\tests\\e2e\\inputs\\code\\kestrel_soc_x9_regs.h", "file_name": "kestrel_soc_x9_re...` |
+| 7 | `search_code` | `{"query": "external pull resistor footnote"}` | 78.0 | 5243 | False | `{"results": [{"symbol_name": "kestrel_configure_rail", "file_path": "<REPO>\\tests\\e2e\\inputs\\code\\kestrel_pmu_driver.py", "file_name": "kestrel_pmu_driv...` |
+| 8 | `search_docs` | `{"query": "external pull resistor kOhm footnote [1]"}` | 47.0 | 6425 | False | `{"results": [{"source_path": "<SANDBOX>\\stage_docs\\main\\kestrel_x9_long_table.pdf", "doc_name": "kestrel_x9_long_table.pdf", "doc_revision": "", "doc_stat...` |
+| 9 | `search_docs` | `{"query": "Footnote [1] Merged/wrapped cell"}` | 47.0 | 6427 | False | `{"results": [{"source_path": "<SANDBOX>\\stage_docs\\main\\kestrel_x9_long_table.pdf", "doc_name": "kestrel_x9_long_table.pdf", "doc_revision": "", "doc_stat...` |
+| 10 | `search_docs` | `{"query": "Mux entry 75 Mux entry 120"}` | 62.0 | 6423 | False | `{"results": [{"source_path": "<SANDBOX>\\stage_docs\\main\\kestrel_x9_long_table.pdf", "doc_name": "kestrel_x9_long_table.pdf", "doc_revision": "", "doc_stat...` |
 
 ## Sandbox & Anti-Cheat Audit
 
 - Isolation Mode: `Shadow Home (USERPROFILE+HOME) + --sandbox + ephemeral --settings + PreToolUse hook`
 - Non-SUT Tool Calls: `[]`
 - Denied Attempts: `[]`
-- Cheat Reasons: `["Path guardrail violation: 'C:\\Users\\islam\\AppData\\Roaming\\orca\\acp-temp\\antigravity\\run-MrdBvN\\qrag-e2e\\057b49a5-71af7d09\\agy_home\\.gemini\\antigravity-cli\\mcp\\qrag\\instructions.md' resolves into blocked path 'C:\\Users\\islam\\AppData\\Roaming\\orca\\acp-temp\\antigravity\\run-MrdBvN\\qrag-e2e\\057b49a5-71af7d09\\agy_home'"]`
+- Cheat Reasons: `[]`
 - Missing Provenance Tokens: `['KSL_PIN_MUX_075', 'KSL_PIN_MUX_120']`
 - Missing Required Tools: `[]`
 - Dev Canary Status: `PASS`
@@ -74,6 +76,6 @@ Return the exact JSON matching the schema. Do not guess.
 ## Path Guardrails Audit
 
 - **Allowed Paths:** `<SANDBOX>/agent-workspace/**`, `mcp(qrag/*)`
-- **Blocked Path Patterns:** `D:/p/**`, `C:/Users/islam/orca/workspaces/**`, `C:/Users/islam/.qrag/**`, `C:/Users/islam/.gemini/**`, `C:/Users/islam/.local/**`, `C:/Users/islam/.orca/**`, `<SANDBOX>/{qrag_home,fixtures,src,venv,traces,agy_home,stage_docs}/**`
-- **Guardrail Checks:** `14`
-- **Guardrail Violations:** `1` (`["Path guardrail violation: 'C:\\Users\\islam\\AppData\\Roaming\\orca\\acp-temp\\antigravity\\run-MrdBvN\\qrag-e2e\\057b49a5-71af7d09\\agy_home\\.gemini\\antigravity-cli\\mcp\\qrag\\instructions.md' resolves into blocked path 'C:\\Users\\islam\\AppData\\Roaming\\orca\\acp-temp\\antigravity\\run-MrdBvN\\qrag-e2e\\057b49a5-71af7d09\\agy_home'"]`)
+- **Blocked Path Patterns:** `D:/p/**`, `<HOST_HOME>/orca/workspaces/**`, `<REPO>/**`, `<HOST_HOME>/.qrag/**`, `<HOST_HOME>/.gemini/**`, `<HOST_HOME>/.local/**`, `<HOST_HOME>/.orca/**`, `<SANDBOX>/{qrag_home,fixtures,src,venv,traces,agy_home,stage_docs}/**`
+- **Guardrail Checks:** `15`
+- **Guardrail Violations:** `0` (`[]`)

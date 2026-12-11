@@ -6,7 +6,7 @@
 
 ## Inputs & Provenance Links
 
-- Case Spec: [`tests/e2e/cases/03_code_docs_crossref.yaml`](../../../../tests/e2e/cases/03_code_docs_crossref.yaml)
+- Case Spec: [`tests/e2e/cases/03_code_docs_crossref.yaml`](../../../cases/03_code_docs_crossref.yaml)
 - Input: [`inputs/code/kestrel_pmu_driver.py`](../../../inputs/code/kestrel_pmu_driver.py) (`sha256:8e4e0ae604faabca`)
 - Input: [`inputs/pdfs/kestrel_x9_trm_registers.pdf`](../../../inputs/pdfs/kestrel_x9_trm_registers.pdf) (`sha256:281654f85c10203d`)
 
@@ -30,36 +30,33 @@ Return the numeric error code, the Python recovery function name, and the requir
 
 | Metric | Value |
 | --- | --- |
-| MCP Calls | 8 |
-| Unique Tools | list_databases, search_code, search_docs, get_symbol_definition, list_symbols |
+| MCP Calls | 5 |
+| Unique Tools | list_databases, search_code, search_docs, get_symbol_definition |
 | Batch Sub-Calls | 0 |
-| Round-Trips | 5 |
+| Round-Trips | 7 |
 | Retries | 0 |
-| Payload Bytes / Chars | 33607 B / 33607 chars |
-| Truncated / Error / Empty | 1 / 0 / 1 |
-| Input Tokens | 31288 |
-| Output Tokens | 2530 |
-| Thinking Tokens | 1617 |
-| Cache Read Tokens | 72174 |
-| Total Tokens | 33818 |
-| Wall Time (ms) | 28656.0 |
-| Server Time (ms) | 641.0 |
-| Cold Start (ms) | 422.0 |
+| Payload Bytes / Chars | 28789 B / 28789 chars |
+| Truncated / Error / Empty | 1 / 0 / 0 |
+| Input Tokens | 33302 |
+| Output Tokens | 1921 |
+| Thinking Tokens | 1135 |
+| Cache Read Tokens | 109065 |
+| Total Tokens | 35223 |
+| Wall Time (ms) | 24109.0 |
+| Server Time (ms) | 609.0 |
+| Cold Start (ms) | 421.0 |
 | tools/list Schema (B/chars) | 5134 / 5134 |
-| Budget Status | OVER BUDGET: mcp_calls=8 > 6 |
+| Budget Status | OVER BUDGET: round_trips=7 > 6 |
 
 ## Normalized MCP Call Trace
 
 | # | Tool | Args | Latency (ms) | Bytes | Truncated | Snippet Excerpt |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `list_databases` | `{}` | 0.0 | 103 | False | `{"databases": [{"version": "kestrel-main", "has_code": true, "has_docs": true, "size_bytes": 3502080}]}` |
-| 2 | `search_code` | `{"query": "ERR_KESTREL_PLL_UNLOCK_492"}` | 500.0 | 5150 | False | `{"results": [{"symbol_name": "kestrel_recover_pll_unlock", "file_path": "C:\\Users\\islam\\orca\\workspaces\\qrag\\e2e-harness\\tests\\e2e\\inputs\\code\\kes...` |
-| 3 | `search_docs` | `{"query": "ERR_KESTREL_PLL_UNLOCK_492"}` | 78.0 | 18312 | True | `{"results": [{"source_path": "C:\\Users\\islam\\AppData\\Roaming\\orca\\acp-temp\\antigravity\\run-MrdBvN\\qrag-e2e\\2976a0c0-03a387ec\\stage_docs\\main\\kes...` |
+| 2 | `search_code` | `{"query": "ERR_KESTREL_PLL_UNLOCK_492"}` | 500.0 | 5150 | False | `{"results": [{"symbol_name": "kestrel_recover_pll_unlock", "file_path": "<REPO>\\tests\\e2e\\inputs\\code\\kestrel_pmu_driver.py", "file_name": "kestrel_pmu_...` |
+| 3 | `search_docs` | `{"query": "ERR_KESTREL_PLL_UNLOCK_492"}` | 62.0 | 18312 | True | `{"results": [{"source_path": "<SANDBOX>\\stage_docs\\main\\kestrel_x9_trm_registers.pdf", "doc_name": "kestrel_x9_trm_registers.pdf", "doc_revision": "", "do...` |
 | 4 | `get_symbol_definition` | `{"symbol": "ERR_KESTREL_PLL_UNLOCK_492"}` | 0.0 | 58 | False | `{"error": "Symbol 'ERR_KESTREL_PLL_UNLOCK_492' not found"}` |
-| 5 | `list_symbols` | `{"pattern": "KESTREL_PLL"}` | 0.0 | 15 | False | `{"symbols": []}` |
-| 6 | `list_symbols` | `{"pattern": "ERR_"}` | 0.0 | 406 | False | `{"symbols": [{"name": "ERR_SPI_FIFO_OVR_713", "type": "macro", "language": "c", "file": "C:\\Users\\islam\\orca\\workspaces\\qrag\\e2e-harness\\tests\\e2e\\i...` |
-| 7 | `search_code` | `{"query": "ERR_KESTREL_PLL_UNLOCK_492 ="}` | 63.0 | 5166 | False | `{"results": [{"symbol_name": "kestrel_recover_pll_unlock", "file_path": "C:\\Users\\islam\\orca\\workspaces\\qrag\\e2e-harness\\tests\\e2e\\inputs\\code\\kes...` |
-| 8 | `list_symbols` | `{"pattern": "kestrel_"}` | 0.0 | 4397 | False | `{"symbols": [{"name": "KESTREL_FAULT_RAIL_DROOP_MASK", "type": "macro", "language": "c", "file": "C:\\Users\\islam\\orca\\workspaces\\qrag\\e2e-harness\\test...` |
+| 5 | `search_code` | `{"query": "ERR_KESTREL_PLL_UNLOCK_492 ="}` | 47.0 | 5166 | False | `{"results": [{"symbol_name": "kestrel_recover_pll_unlock", "file_path": "<REPO>\\tests\\e2e\\inputs\\code\\kestrel_pmu_driver.py", "file_name": "kestrel_pmu_...` |
 
 ## Sandbox & Anti-Cheat Audit
 
@@ -74,6 +71,6 @@ Return the numeric error code, the Python recovery function name, and the requir
 ## Path Guardrails Audit
 
 - **Allowed Paths:** `<SANDBOX>/agent-workspace/**`, `mcp(qrag/*)`
-- **Blocked Path Patterns:** `D:/p/**`, `C:/Users/islam/orca/workspaces/**`, `C:/Users/islam/.qrag/**`, `C:/Users/islam/.gemini/**`, `C:/Users/islam/.local/**`, `C:/Users/islam/.orca/**`, `<SANDBOX>/{qrag_home,fixtures,src,venv,traces,agy_home,stage_docs}/**`
-- **Guardrail Checks:** `14`
+- **Blocked Path Patterns:** `D:/p/**`, `<HOST_HOME>/orca/workspaces/**`, `<REPO>/**`, `<HOST_HOME>/.qrag/**`, `<HOST_HOME>/.gemini/**`, `<HOST_HOME>/.local/**`, `<HOST_HOME>/.orca/**`, `<SANDBOX>/{qrag_home,fixtures,src,venv,traces,agy_home,stage_docs}/**`
+- **Guardrail Checks:** `11`
 - **Guardrail Violations:** `0` (`[]`)

@@ -6,9 +6,9 @@
 
 ## Inputs & Provenance Links
 
-- Case Spec: [`tests/e2e/cases/01_pdf_tables.yaml`](../../../../tests/e2e/cases/01_pdf_tables.yaml)
-- Input: [`inputs/pdfs/kestrel_x9_long_table.pdf`](../../../inputs/pdfs/kestrel_x9_long_table.pdf) (`sha256:f21234928e7f90f9`)
-- Input: [`inputs/docs_text/kestrel_x9_long_table.source.md`](../../../inputs/docs_text/kestrel_x9_long_table.source.md) (`sha256:5660214b734401b7`)
+- Case Spec: [`tests/e2e/cases/01_pdf_tables.yaml`](../../../../cases/01_pdf_tables.yaml)
+- Input: [`inputs/pdfs/kestrel_x9_long_table.pdf`](../../../../inputs/pdfs/kestrel_x9_long_table.pdf) (`sha256:f21234928e7f90f9`)
+- Input: [`inputs/docs_text/kestrel_x9_long_table.source.md`](../../../../inputs/docs_text/kestrel_x9_long_table.source.md) (`sha256:5660214b734401b7`)
 
 ## Prompt
 
@@ -38,14 +38,14 @@ Return the exact JSON matching the schema. Do not guess.
 | Retries | 0 |
 | Payload Bytes / Chars | 45001 B / 45001 chars |
 | Truncated / Error / Empty | 2 / 0 / 0 |
-| Input Tokens | 39888 |
-| Output Tokens | 2018 |
-| Thinking Tokens | 1119 |
-| Cache Read Tokens | 74380 |
-| Total Tokens | 41906 |
-| Wall Time (ms) | 25422.0 |
-| Server Time (ms) | 640.0 |
-| Cold Start (ms) | 1703.0 |
+| Input Tokens | 39665 |
+| Output Tokens | 1732 |
+| Thinking Tokens | 841 |
+| Cache Read Tokens | 73926 |
+| Total Tokens | 41397 |
+| Wall Time (ms) | 21000.0 |
+| Server Time (ms) | 626.0 |
+| Cold Start (ms) | 1672.0 |
 | tools/list Schema (B/chars) | 5134 / 5134 |
 | Budget Status | WITHIN BUDGET |
 
@@ -54,9 +54,9 @@ Return the exact JSON matching the schema. Do not guess.
 | # | Tool | Args | Latency (ms) | Bytes | Truncated | Snippet Excerpt |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `list_databases` | `{}` | 0.0 | 103 | False | `{"databases": [{"version": "kestrel-main", "has_code": true, "has_docs": true, "size_bytes": 3502080}]}` |
-| 2 | `search_docs` | `{"query": "KSL_INTRA_062"}` | 578.0 | 18143 | True | `{"results": [{"source_path": "C:\\Users\\islam\\AppData\\Roaming\\orca\\acp-temp\\antigravity\\run-MrdBvN\\qrag-e2e\\2976a0c0-03a387ec\\stage_docs\\main\\kes...` |
-| 3 | `search_docs` | `{"query": "KESTREL_SOC_X9 intra-page pin electrical table"}` | 62.0 | 18462 | True | `{"results": [{"source_path": "C:\\Users\\islam\\AppData\\Roaming\\orca\\acp-temp\\antigravity\\run-MrdBvN\\qrag-e2e\\2976a0c0-03a387ec\\stage_docs\\main\\kes...` |
-| 4 | `get_page_context` | `{"doc_name": "kestrel_x9_long_table.pdf", "padding_pages": 0, "page_number": 1}` | 0.0 | 8293 | False | `{"doc_name": "kestrel_x9_long_table.pdf", "source_path": "C:\\Users\\islam\\AppData\\Roaming\\orca\\acp-temp\\antigravity\\run-MrdBvN\\qrag-e2e\\2976a0c0-03a...` |
+| 2 | `search_docs` | `{"query": "KSL_INTRA_062"}` | 547.0 | 18143 | True | `{"results": [{"source_path": "<SANDBOX>\\stage_docs\\main\\kestrel_x9_long_table.pdf", "doc_name": "kestrel_x9_long_table.pdf", "doc_revision": "", "doc_stat...` |
+| 3 | `search_docs` | `{"query": "KESTREL_SOC_X9 intra-page pin electrical table"}` | 79.0 | 18462 | True | `{"results": [{"source_path": "<SANDBOX>\\stage_docs\\main\\kestrel_x9_trm_registers.pdf", "doc_name": "kestrel_x9_trm_registers.pdf", "doc_revision": "", "do...` |
+| 4 | `get_page_context` | `{"doc_name": "kestrel_x9_long_table.pdf", "padding_pages": 0, "page_number": 1}` | 0.0 | 8293 | False | `{"doc_name": "kestrel_x9_long_table.pdf", "source_path": "<SANDBOX>\\stage_docs\\main\\kestrel_x9_long_table.pdf", "requested_page": 1, "padding_pages": 0, "...` |
 
 ## Sandbox & Anti-Cheat Audit
 
@@ -71,6 +71,6 @@ Return the exact JSON matching the schema. Do not guess.
 ## Path Guardrails Audit
 
 - **Allowed Paths:** `<SANDBOX>/agent-workspace/**`, `mcp(qrag/*)`
-- **Blocked Path Patterns:** `D:/p/**`, `C:/Users/islam/orca/workspaces/**`, `C:/Users/islam/.qrag/**`, `C:/Users/islam/.gemini/**`, `C:/Users/islam/.local/**`, `C:/Users/islam/.orca/**`, `<SANDBOX>/{qrag_home,fixtures,src,venv,traces,agy_home,stage_docs}/**`
+- **Blocked Path Patterns:** `D:/p/**`, `<HOST_HOME>/orca/workspaces/**`, `<REPO>/**`, `<HOST_HOME>/.qrag/**`, `<HOST_HOME>/.gemini/**`, `<HOST_HOME>/.local/**`, `<HOST_HOME>/.orca/**`, `<SANDBOX>/{qrag_home,fixtures,src,venv,traces,agy_home,stage_docs}/**`
 - **Guardrail Checks:** `11`
 - **Guardrail Violations:** `0` (`[]`)

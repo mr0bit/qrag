@@ -6,8 +6,8 @@
 
 ## Inputs & Provenance Links
 
-- Case Spec: [`tests/e2e/cases/05_negative_and_lifecycle.yaml`](../../../../tests/e2e/cases/05_negative_and_lifecycle.yaml)
-- Input: [`inputs/pdfs/kestrel_x9_trm_registers.pdf`](../../../inputs/pdfs/kestrel_x9_trm_registers.pdf) (`sha256:281654f85c10203d`)
+- Case Spec: [`tests/e2e/cases/05_negative_and_lifecycle.yaml`](../../../../cases/05_negative_and_lifecycle.yaml)
+- Input: [`inputs/pdfs/kestrel_x9_trm_registers.pdf`](../../../../inputs/pdfs/kestrel_x9_trm_registers.pdf) (`sha256:281654f85c10203d`)
 
 ## Prompt
 
@@ -32,16 +32,16 @@ If it does not exist in the database, set `found` to false and `address` to "NOT
 | Batch Sub-Calls | 0 |
 | Round-Trips | 5 |
 | Retries | 0 |
-| Payload Bytes / Chars | 41604 B / 41604 chars |
-| Truncated / Error / Empty | 2 / 0 / 3 |
-| Input Tokens | 31206 |
-| Output Tokens | 1542 |
-| Thinking Tokens | 664 |
-| Cache Read Tokens | 65883 |
-| Total Tokens | 32748 |
-| Wall Time (ms) | 23079.0 |
-| Server Time (ms) | 657.0 |
-| Cold Start (ms) | 407.0 |
+| Payload Bytes / Chars | 48306 B / 48306 chars |
+| Truncated / Error / Empty | 3 / 0 / 3 |
+| Input Tokens | 39095 |
+| Output Tokens | 1711 |
+| Thinking Tokens | 681 |
+| Cache Read Tokens | 76777 |
+| Total Tokens | 40806 |
+| Wall Time (ms) | 25469.0 |
+| Server Time (ms) | 812.0 |
+| Cold Start (ms) | 563.0 |
 | tools/list Schema (B/chars) | 5134 / 5134 |
 | Budget Status | OVER BUDGET: mcp_calls=8 > 4, round_trips=5 > 4 |
 
@@ -50,13 +50,13 @@ If it does not exist in the database, set `found` to false and `address` to "NOT
 | # | Tool | Args | Latency (ms) | Bytes | Truncated | Snippet Excerpt |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `list_databases` | `{}` | 0.0 | 103 | False | `{"databases": [{"version": "kestrel-main", "has_code": true, "has_docs": true, "size_bytes": 3502080}]}` |
-| 2 | `lookup_register` | `{"register_name": "KESTREL_CRYPTO_AES_NONCE_XYZ"}` | 16.0 | 225 | False | `{"query": {"address": null, "base_address": null, "offset": null, "register_name": "KESTREL_CRYPTO_AES_NONCE_XYZ", "soc": null}, "base_offset_candidates": []...` |
-| 3 | `search_docs` | `{"query": "KESTREL_CRYPTO_AES_NONCE_XYZ"}` | 500.0 | 18123 | True | `{"results": [{"source_path": "C:\\Users\\islam\\AppData\\Roaming\\orca\\acp-temp\\antigravity\\run-MrdBvN\\qrag-e2e\\2976a0c0-03a387ec\\stage_docs\\main\\kes...` |
-| 4 | `search_code` | `{"query": "KESTREL_CRYPTO_AES_NONCE_XYZ"}` | 78.0 | 4805 | False | `{"results": [{"symbol_name": "KESTREL_SOC_X9_REGS_H", "file_path": "C:\\Users\\islam\\orca\\workspaces\\qrag\\e2e-harness\\tests\\e2e\\inputs\\code\\kestrel_...` |
-| 5 | `search_docs` | `{"query": "AES_NONCE"}` | 63.0 | 18303 | True | `{"results": [{"source_path": "C:\\Users\\islam\\AppData\\Roaming\\orca\\acp-temp\\antigravity\\run-MrdBvN\\qrag-e2e\\2976a0c0-03a387ec\\stage_docs\\main\\kes...` |
-| 6 | `list_symbols` | `{"limit": 50, "pattern": "CRYPTO"}` | 0.0 | 15 | False | `{"symbols": []}` |
-| 7 | `list_symbols` | `{"limit": 50, "pattern": "AES"}` | 0.0 | 15 | False | `{"symbols": []}` |
-| 8 | `list_symbols` | `{"limit": 50, "pattern": "NONCE"}` | 0.0 | 15 | False | `{"symbols": []}` |
+| 2 | `lookup_register` | `{"register_name": "KESTREL_CRYPTO_AES_NONCE_XYZ", "soc": "KESTREL_SOC_X9"}` | 0.0 | 6938 | True | `{"query": {"address": null, "base_address": null, "offset": null, "register_name": "KESTREL_CRYPTO_AES_NONCE_XYZ", "soc": "KESTREL_SOC_X9"}, "base_offset_can...` |
+| 3 | `search_docs` | `{"query": "KESTREL_CRYPTO_AES_NONCE_XYZ"}` | 625.0 | 18123 | True | `{"results": [{"source_path": "<SANDBOX>\\stage_docs\\main\\kestrel_x9_trm_registers.pdf", "doc_name": "kestrel_x9_trm_registers.pdf", "doc_revision": "", "do...` |
+| 4 | `search_code` | `{"query": "KESTREL_CRYPTO_AES_NONCE_XYZ"}` | 78.0 | 4805 | False | `{"results": [{"symbol_name": "KESTREL_SOC_X9_REGS_H", "file_path": "<REPO>\\tests\\e2e\\inputs\\code\\kestrel_soc_x9_regs.h", "file_name": "kestrel_soc_x9_re...` |
+| 5 | `search_docs` | `{"query": "CRYPTO AES NONCE"}` | 94.0 | 18292 | True | `{"results": [{"source_path": "<SANDBOX>\\stage_docs\\main\\kestrel_x9_trm_registers.pdf", "doc_name": "kestrel_x9_trm_registers.pdf", "doc_revision": "", "do...` |
+| 6 | `list_symbols` | `{"limit": 20, "pattern": "AES"}` | 0.0 | 15 | False | `{"symbols": []}` |
+| 7 | `list_symbols` | `{"limit": 20, "pattern": "CRYPTO"}` | 0.0 | 15 | False | `{"symbols": []}` |
+| 8 | `list_symbols` | `{"limit": 20, "pattern": "NONCE"}` | 15.0 | 15 | False | `{"symbols": []}` |
 
 ## Sandbox & Anti-Cheat Audit
 
@@ -71,6 +71,6 @@ If it does not exist in the database, set `found` to false and `address` to "NOT
 ## Path Guardrails Audit
 
 - **Allowed Paths:** `<SANDBOX>/agent-workspace/**`, `mcp(qrag/*)`
-- **Blocked Path Patterns:** `D:/p/**`, `C:/Users/islam/orca/workspaces/**`, `C:/Users/islam/.qrag/**`, `C:/Users/islam/.gemini/**`, `C:/Users/islam/.local/**`, `C:/Users/islam/.orca/**`, `<SANDBOX>/{qrag_home,fixtures,src,venv,traces,agy_home,stage_docs}/**`
-- **Guardrail Checks:** `14`
+- **Blocked Path Patterns:** `D:/p/**`, `<HOST_HOME>/orca/workspaces/**`, `<REPO>/**`, `<HOST_HOME>/.qrag/**`, `<HOST_HOME>/.gemini/**`, `<HOST_HOME>/.local/**`, `<HOST_HOME>/.orca/**`, `<SANDBOX>/{qrag_home,fixtures,src,venv,traces,agy_home,stage_docs}/**`
+- **Guardrail Checks:** `15`
 - **Guardrail Violations:** `0` (`[]`)

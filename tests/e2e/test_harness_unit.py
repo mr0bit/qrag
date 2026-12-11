@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -20,6 +21,8 @@ from tests.e2e.guardrail_hook import evaluate_tool_call, parse_guardrail_log
 from tests.e2e.inputs.generate_fixtures import MANIFEST_PATH, generate_all
 from tests.e2e.mcp_spy import McpCallRecord, McpTraceSummary, parse_mcp_trace
 from tests.e2e.reporter import (
+    REPO_ROOT,
+    REPORTS_ROOT,
     CaseReportBundle,
     RunMetadata,
     build_summary_dict,
@@ -213,8 +216,20 @@ def test_reporter_path_scrubbing_and_determinism(tmp_path):
     raw = r"C:\Users\islam\AppData\Local\Temp\qrag-e2e\057b49a5-deadbeef\qrag_home\db"
     assert scrub_sandbox_paths(raw) == r"<SANDBOX>\qrag_home\db"
 
+    # JSON-escaped double-backslash temp and repo paths
+    escaped_sandbox = r'{"source_path": "C:\\Users\\islam\\AppData\\Roaming\\orca\\acp-temp\\antigravity\\run-MrdBvN\\qrag-e2e\\2976a0c0-8b0a7f25\\stage_docs\\main\\doc.pdf"}'
+    scrubbed_sb = scrub_sandbox_paths(escaped_sandbox)
+    assert "qrag-e2e" not in scrubbed_sb
+    assert "acp-temp" not in scrubbed_sb
+    assert "<SANDBOX>" in scrubbed_sb
+
+    escaped_repo = json.dumps({"file_path": str(REPO_ROOT / "tests" / "e2e" / "inputs" / "code" / "kestrel_soc_x9_regs.h")})
+    scrubbed_repo = scrub_sandbox_paths(escaped_repo)
+    assert str(REPO_ROOT).replace("\\", "\\\\") not in scrubbed_repo
+    assert "<REPO>" in scrubbed_repo
+
     case = _sample_case()
-    trace = _sample_trace(text=f"Found in {raw}")
+    trace = _sample_trace(text=f"Found in {raw} and {escaped_repo}")
     agent_res = AgentRunResult(
         status="SUCCESS",
         structured_output={"found": True, "addr": "0x7A4001C8"},
@@ -246,16 +261,31 @@ def test_reporter_path_scrubbing_and_determinism(tmp_path):
         isolation_mode="Shadow Home",
         canary=canary,
     )
-    vdir = write_version_report([bundle], meta, reports_root=tmp_path, update_latest=True)
-    assert (vdir / "SUMMARY.md").is_file()
-    assert (vdir / "summary.json").is_file()
-    assert (vdir / "cases" / "case_unit_01.md").is_file()
-    assert (tmp_path / "latest" / "summary.json").is_file()
-    assert "057b49a5-deadbeef" not in (vdir / "cases" / "case_unit_01.md").read_text(encoding="utf-8")
+    # Write under REPORTS_ROOT / "_unit_tmp" so relative links to repo inputs/cases resolve on disk
+    tmp_reports = REPORTS_ROOT / "_unit_tmp"
+    try:
+        vdir = write_version_report([bundle], meta, reports_root=tmp_reports, update_latest=True)
+        assert (vdir / "SUMMARY.md").is_file()
+        assert (vdir / "summary.json").is_file()
+        case_md_ver = vdir / "cases" / "case_unit_01.md"
+        case_md_latest = tmp_reports / "latest" / "cases" / "case_unit_01.md"
+        assert case_md_ver.is_file()
+        assert case_md_latest.is_file()
+        assert "057b49a5-deadbeef" not in case_md_ver.read_text(encoding="utf-8")
 
-    s = build_summary_dict([bundle], meta)
-    comp = write_comparison_report(s, s, "unit_a_vs_b", reports_root=tmp_path)
-    assert comp.is_file()
+        # Verify every Markdown file link in both versioned and latest reports resolves on disk
+        link_re = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
+        for md_path in (case_md_ver, case_md_latest, vdir / "SUMMARY.md", tmp_reports / "latest" / "SUMMARY.md"):
+            for target in link_re.findall(md_path.read_text(encoding="utf-8")):
+                resolved = (md_path.parent / target).resolve()
+                assert resolved.exists(), f"Broken link {target} in {md_path} -> {resolved}"
+
+        s = build_summary_dict([bundle], meta)
+        comp = write_comparison_report(s, s, "unit_a_vs_b", reports_root=tmp_reports)
+        assert comp.is_file()
+    finally:
+        import shutil
+        shutil.rmtree(tmp_reports, ignore_errors=True)
 
 
 def test_dev_canary_detects_mutation_and_absent_files(tmp_path):

@@ -205,8 +205,8 @@ def evaluate_tool_call(
     for raw in candidates:
         norm = _normalize_path(raw, workspace)
         checked.append(str(norm))
-        # Allow reading sandboxed lazy-loaded MCP schema JSONs for SUT `qrag` only
-        if not no_mcp and _is_within(norm, allowed_mcp_schema_dir) and norm.suffix.lower() == ".json":
+        # Allow reading sandboxed lazy-loaded MCP schema JSONs and instructions.md for SUT `qrag` only
+        if not no_mcp and _is_within(norm, allowed_mcp_schema_dir) and norm.suffix.lower() in (".json", ".md"):
             continue
         # Allow reading Antigravity's spilled MCP tool output files under .system_generated/steps/*/output.txt
         if (

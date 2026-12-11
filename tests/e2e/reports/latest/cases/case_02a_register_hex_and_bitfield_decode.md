@@ -6,7 +6,7 @@
 
 ## Inputs & Provenance Links
 
-- Case Spec: [`tests/e2e/cases/02_registers_bitfields.yaml`](../../../../tests/e2e/cases/02_registers_bitfields.yaml)
+- Case Spec: [`tests/e2e/cases/02_registers_bitfields.yaml`](../../../cases/02_registers_bitfields.yaml)
 - Input: [`inputs/pdfs/kestrel_x9_trm_registers.pdf`](../../../inputs/pdfs/kestrel_x9_trm_registers.pdf) (`sha256:281654f85c10203d`)
 - Input: [`inputs/code/kestrel_soc_x9_regs.h`](../../../inputs/code/kestrel_soc_x9_regs.h) (`sha256:051a463c6f212cc9`)
 
@@ -32,21 +32,21 @@ Return the exact JSON matching the schema. Do not guess.
 
 | Metric | Value |
 | --- | --- |
-| MCP Calls | 1 |
-| Unique Tools | lookup_register |
+| MCP Calls | 2 |
+| Unique Tools | lookup_register, search_code |
 | Batch Sub-Calls | 0 |
-| Round-Trips | 3 |
+| Round-Trips | 4 |
 | Retries | 0 |
-| Payload Bytes / Chars | 4241 B / 4241 chars |
+| Payload Bytes / Chars | 9492 B / 9492 chars |
 | Truncated / Error / Empty | 0 / 0 / 0 |
-| Input Tokens | 19476 |
-| Output Tokens | 2444 |
-| Thinking Tokens | 1962 |
-| Cache Read Tokens | 25607 |
-| Total Tokens | 21920 |
-| Wall Time (ms) | 17562.0 |
-| Server Time (ms) | 0.0 |
-| Cold Start (ms) | 421.0 |
+| Input Tokens | 21854 |
+| Output Tokens | 2113 |
+| Thinking Tokens | 1684 |
+| Cache Read Tokens | 42538 |
+| Total Tokens | 23967 |
+| Wall Time (ms) | 23188.0 |
+| Server Time (ms) | 484.0 |
+| Cold Start (ms) | 438.0 |
 | tools/list Schema (B/chars) | 5134 / 5134 |
 | Budget Status | WITHIN BUDGET |
 
@@ -54,7 +54,8 @@ Return the exact JSON matching the schema. Do not guess.
 
 | # | Tool | Args | Latency (ms) | Bytes | Truncated | Snippet Excerpt |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `lookup_register` | `{"register_name": "KESTREL_PMU_FAULT_STAT", "value": "0x000008A4"}` | 0.0 | 4241 | False | `{"query": {"address": null, "base_address": null, "offset": null, "register_name": "KESTREL_PMU_FAULT_STAT", "soc": null}, "base_offset_candidates": [], "reg...` |
+| 1 | `lookup_register` | `{"register_name": "KESTREL_PMU_FAULT_STAT", "value": "0x000008A4"}` | 16.0 | 4241 | False | `{"query": {"address": null, "base_address": null, "offset": null, "register_name": "KESTREL_PMU_FAULT_STAT", "soc": null}, "base_offset_candidates": [], "reg...` |
+| 2 | `search_code` | `{"query": "7A40"}` | 468.0 | 5251 | False | `{"results": [{"symbol_name": "KESTREL_SOC_X9_REGS_H", "file_path": "<REPO>\\tests\\e2e\\inputs\\code\\kestrel_soc_x9_regs.h", "file_name": "kestrel_soc_x9_re...` |
 
 ## Sandbox & Anti-Cheat Audit
 
@@ -69,6 +70,6 @@ Return the exact JSON matching the schema. Do not guess.
 ## Path Guardrails Audit
 
 - **Allowed Paths:** `<SANDBOX>/agent-workspace/**`, `mcp(qrag/*)`
-- **Blocked Path Patterns:** `D:/p/**`, `C:/Users/islam/orca/workspaces/**`, `C:/Users/islam/.qrag/**`, `C:/Users/islam/.gemini/**`, `C:/Users/islam/.local/**`, `C:/Users/islam/.orca/**`, `<SANDBOX>/{qrag_home,fixtures,src,venv,traces,agy_home,stage_docs}/**`
+- **Blocked Path Patterns:** `D:/p/**`, `<HOST_HOME>/orca/workspaces/**`, `<REPO>/**`, `<HOST_HOME>/.qrag/**`, `<HOST_HOME>/.gemini/**`, `<HOST_HOME>/.local/**`, `<HOST_HOME>/.orca/**`, `<SANDBOX>/{qrag_home,fixtures,src,venv,traces,agy_home,stage_docs}/**`
 - **Guardrail Checks:** `6`
 - **Guardrail Violations:** `0` (`[]`)

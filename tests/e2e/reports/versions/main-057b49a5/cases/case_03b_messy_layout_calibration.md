@@ -6,9 +6,9 @@
 
 ## Inputs & Provenance Links
 
-- Case Spec: [`tests/e2e/cases/03_code_docs_crossref.yaml`](../../../../tests/e2e/cases/03_code_docs_crossref.yaml)
-- Input: [`inputs/pdfs/kestrel_x9_messy_layout.pdf`](../../../inputs/pdfs/kestrel_x9_messy_layout.pdf) (`sha256:e7a557790d07d6d2`)
-- Input: [`inputs/docs_text/kestrel_x9_messy_layout.source.md`](../../../inputs/docs_text/kestrel_x9_messy_layout.source.md) (`sha256:a9b84da0e3f5452f`)
+- Case Spec: [`tests/e2e/cases/03_code_docs_crossref.yaml`](../../../../cases/03_code_docs_crossref.yaml)
+- Input: [`inputs/pdfs/kestrel_x9_messy_layout.pdf`](../../../../inputs/pdfs/kestrel_x9_messy_layout.pdf) (`sha256:e7a557790d07d6d2`)
+- Input: [`inputs/docs_text/kestrel_x9_messy_layout.source.md`](../../../../inputs/docs_text/kestrel_x9_messy_layout.source.md) (`sha256:a9b84da0e3f5452f`)
 
 ## Prompt
 
@@ -32,18 +32,18 @@ Return the exact JSON matching the schema. Do not guess.
 | MCP Calls | 3 |
 | Unique Tools | list_databases, search_docs, search_code |
 | Batch Sub-Calls | 0 |
-| Round-Trips | 4 |
+| Round-Trips | 3 |
 | Retries | 0 |
 | Payload Bytes / Chars | 11256 B / 11256 chars |
 | Truncated / Error / Empty | 0 / 0 / 0 |
-| Input Tokens | 21546 |
-| Output Tokens | 1277 |
-| Thinking Tokens | 808 |
-| Cache Read Tokens | 38840 |
-| Total Tokens | 22823 |
-| Wall Time (ms) | 15469.0 |
+| Input Tokens | 19612 |
+| Output Tokens | 1476 |
+| Thinking Tokens | 917 |
+| Cache Read Tokens | 26506 |
+| Total Tokens | 21088 |
+| Wall Time (ms) | 15906.0 |
 | Server Time (ms) | 532.0 |
-| Cold Start (ms) | 453.0 |
+| Cold Start (ms) | 437.0 |
 | tools/list Schema (B/chars) | 2752 / 2752 |
 | Budget Status | WITHIN BUDGET |
 
@@ -52,8 +52,8 @@ Return the exact JSON matching the schema. Do not guess.
 | # | Tool | Args | Latency (ms) | Bytes | Truncated | Snippet Excerpt |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `list_databases` | `{}` | 0.0 | 88 | False | `[{"version": "kestrel-main", "has_code": true, "has_docs": true, "size_bytes": 3325952}]` |
-| 2 | `search_docs` | `{"query": "KESTREL_SOC_X9 Analog Calibration Errata ADC_GAIN_CAL_Q12 TEMP_SLOPE_MV_C"}` | 485.0 | 6404 | False | `{"results": [{"source_path": "C:\\Users\\islam\\AppData\\Roaming\\orca\\acp-temp\\antigravity\\run-MrdBvN\\qrag-e2e\\057b49a5-71af7d09\\stage_docs\\main\\kes...` |
-| 3 | `search_code` | `{"query": "ADC_GAIN_CAL_Q12 TEMP_SLOPE_MV_C"}` | 47.0 | 4764 | False | `{"results": [{"symbol_name": "KESTREL_FAULT_THERM_TRIP_MASK", "file_path": "C:\\Users\\islam\\orca\\workspaces\\qrag\\e2e-harness\\tests\\e2e\\inputs\\code\\...` |
+| 2 | `search_docs` | `{"query": "KESTREL_SOC_X9 Analog Calibration Errata ADC_GAIN_CAL_Q12 TEMP_SLOPE_MV_C"}` | 485.0 | 6404 | False | `{"results": [{"source_path": "<SANDBOX>\\stage_docs\\main\\kestrel_x9_messy_layout.pdf", "doc_name": "kestrel_x9_messy_layout.pdf", "doc_revision": "", "doc_...` |
+| 3 | `search_code` | `{"query": "ADC_GAIN_CAL_Q12 TEMP_SLOPE_MV_C"}` | 47.0 | 4764 | False | `{"results": [{"symbol_name": "KESTREL_FAULT_THERM_TRIP_MASK", "file_path": "<REPO>\\tests\\e2e\\inputs\\code\\kestrel_soc_x9_regs.h", "file_name": "kestrel_s...` |
 
 ## Sandbox & Anti-Cheat Audit
 
@@ -68,6 +68,6 @@ Return the exact JSON matching the schema. Do not guess.
 ## Path Guardrails Audit
 
 - **Allowed Paths:** `<SANDBOX>/agent-workspace/**`, `mcp(qrag/*)`
-- **Blocked Path Patterns:** `D:/p/**`, `C:/Users/islam/orca/workspaces/**`, `C:/Users/islam/.qrag/**`, `C:/Users/islam/.gemini/**`, `C:/Users/islam/.local/**`, `C:/Users/islam/.orca/**`, `<SANDBOX>/{qrag_home,fixtures,src,venv,traces,agy_home,stage_docs}/**`
-- **Guardrail Checks:** `7`
+- **Blocked Path Patterns:** `D:/p/**`, `<HOST_HOME>/orca/workspaces/**`, `<REPO>/**`, `<HOST_HOME>/.qrag/**`, `<HOST_HOME>/.gemini/**`, `<HOST_HOME>/.local/**`, `<HOST_HOME>/.orca/**`, `<SANDBOX>/{qrag_home,fixtures,src,venv,traces,agy_home,stage_docs}/**`
+- **Guardrail Checks:** `8`
 - **Guardrail Violations:** `0` (`[]`)

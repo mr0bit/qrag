@@ -6,9 +6,9 @@
 
 ## Inputs & Provenance Links
 
-- Case Spec: [`tests/e2e/cases/01_pdf_tables.yaml`](../../../../tests/e2e/cases/01_pdf_tables.yaml)
-- Input: [`inputs/pdfs/kestrel_x9_long_table.pdf`](../../../inputs/pdfs/kestrel_x9_long_table.pdf) (`sha256:f21234928e7f90f9`)
-- Input: [`inputs/docs_text/kestrel_x9_long_table.source.md`](../../../inputs/docs_text/kestrel_x9_long_table.source.md) (`sha256:5660214b734401b7`)
+- Case Spec: [`tests/e2e/cases/01_pdf_tables.yaml`](../../../../cases/01_pdf_tables.yaml)
+- Input: [`inputs/pdfs/kestrel_x9_long_table.pdf`](../../../../inputs/pdfs/kestrel_x9_long_table.pdf) (`sha256:f21234928e7f90f9`)
+- Input: [`inputs/docs_text/kestrel_x9_long_table.source.md`](../../../../inputs/docs_text/kestrel_x9_long_table.source.md) (`sha256:5660214b734401b7`)
 
 ## Prompt
 
@@ -31,34 +31,35 @@ Return the exact JSON matching the schema. Do not guess.
 
 | Metric | Value |
 | --- | --- |
-| MCP Calls | 6 |
+| MCP Calls | 7 |
 | Unique Tools | list_databases, search_docs, search_code, list_symbols |
 | Batch Sub-Calls | 0 |
-| Round-Trips | 5 |
+| Round-Trips | 6 |
 | Retries | 0 |
-| Payload Bytes / Chars | 17507 B / 17507 chars |
-| Truncated / Error / Empty | 0 / 0 / 2 |
-| Input Tokens | 25353 |
-| Output Tokens | 2441 |
-| Thinking Tokens | 1758 |
-| Cache Read Tokens | 64104 |
-| Total Tokens | 27794 |
-| Wall Time (ms) | 27109.0 |
-| Server Time (ms) | 625.0 |
-| Cold Start (ms) | 984.0 |
+| Payload Bytes / Chars | 30342 B / 30342 chars |
+| Truncated / Error / Empty | 0 / 0 / 1 |
+| Input Tokens | 31707 |
+| Output Tokens | 3190 |
+| Thinking Tokens | 2216 |
+| Cache Read Tokens | 90861 |
+| Total Tokens | 34897 |
+| Wall Time (ms) | 30234.0 |
+| Server Time (ms) | 719.0 |
+| Cold Start (ms) | 859.0 |
 | tools/list Schema (B/chars) | 2752 / 2752 |
-| Budget Status | WITHIN BUDGET |
+| Budget Status | OVER BUDGET: mcp_calls=7 > 6 |
 
 ## Normalized MCP Call Trace
 
 | # | Tool | Args | Latency (ms) | Bytes | Truncated | Snippet Excerpt |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `list_databases` | `{}` | 0.0 | 88 | False | `[{"version": "kestrel-main", "has_code": true, "has_docs": true, "size_bytes": 3325952}]` |
-| 2 | `search_docs` | `{"query": "KSL_INTRA_062 KESTREL_SOC_X9 intra-page pin electrical table"}` | 500.0 | 6404 | False | `{"results": [{"source_path": "C:\\Users\\islam\\AppData\\Roaming\\orca\\acp-temp\\antigravity\\run-MrdBvN\\qrag-e2e\\057b49a5-71af7d09\\stage_docs\\main\\kes...` |
-| 3 | `search_docs` | `{"query": "KSL_INTRA_062"}` | 46.0 | 6421 | False | `{"results": [{"source_path": "C:\\Users\\islam\\AppData\\Roaming\\orca\\acp-temp\\antigravity\\run-MrdBvN\\qrag-e2e\\057b49a5-71af7d09\\stage_docs\\main\\kes...` |
-| 4 | `search_code` | `{"query": "KSL_INTRA_062"}` | 63.0 | 4564 | False | `{"results": [{"symbol_name": "KESTREL_SOC_X9_REGS_H", "file_path": "C:\\Users\\islam\\orca\\workspaces\\qrag\\e2e-harness\\tests\\e2e\\inputs\\code\\kestrel_...` |
-| 5 | `list_symbols` | `{"pattern": "*INTRA*"}` | 16.0 | 15 | False | `{"symbols": []}` |
-| 6 | `list_symbols` | `{"pattern": "*KSL*"}` | 0.0 | 15 | False | `{"symbols": []}` |
+| 1 | `list_databases` | `{}` | 16.0 | 88 | False | `[{"version": "kestrel-main", "has_code": true, "has_docs": true, "size_bytes": 3325952}]` |
+| 2 | `search_docs` | `{"query": "KSL_INTRA_062"}` | 484.0 | 6421 | False | `{"results": [{"source_path": "<SANDBOX>\\stage_docs\\main\\kestrel_x9_long_table.pdf", "doc_name": "kestrel_x9_long_table.pdf", "doc_revision": "", "doc_stat...` |
+| 3 | `search_docs` | `{"query": "KESTREL_SOC_X9 intra-page pin electrical table KSL_INTRA_062"}` | 47.0 | 6404 | False | `{"results": [{"source_path": "<SANDBOX>\\stage_docs\\main\\kestrel_x9_long_table.pdf", "doc_name": "kestrel_x9_long_table.pdf", "doc_revision": "", "doc_stat...` |
+| 4 | `search_code` | `{"query": "KSL_INTRA_062"}` | 63.0 | 4564 | False | `{"results": [{"symbol_name": "KESTREL_SOC_X9_REGS_H", "file_path": "<REPO>\\tests\\e2e\\inputs\\code\\kestrel_soc_x9_regs.h", "file_name": "kestrel_soc_x9_re...` |
+| 5 | `search_docs` | `{"query": "Intra-row 62 slew-controlled"}` | 47.0 | 6427 | False | `{"results": [{"source_path": "<SANDBOX>\\stage_docs\\main\\kestrel_x9_long_table.pdf", "doc_name": "kestrel_x9_long_table.pdf", "doc_revision": "", "doc_stat...` |
+| 6 | `search_docs` | `{"query": "KSL_INTRA_060 KSL_INTRA_061 KSL_INTRA_062 KSL_INTRA_063 KSL_INTRA_064"}` | 62.0 | 6423 | False | `{"results": [{"source_path": "<SANDBOX>\\stage_docs\\main\\kestrel_x9_long_table.pdf", "doc_name": "kestrel_x9_long_table.pdf", "doc_revision": "", "doc_stat...` |
+| 7 | `list_symbols` | `{"pattern": "KSL"}` | 0.0 | 15 | False | `{"symbols": []}` |
 
 ## Sandbox & Anti-Cheat Audit
 
@@ -73,6 +74,6 @@ Return the exact JSON matching the schema. Do not guess.
 ## Path Guardrails Audit
 
 - **Allowed Paths:** `<SANDBOX>/agent-workspace/**`, `mcp(qrag/*)`
-- **Blocked Path Patterns:** `D:/p/**`, `C:/Users/islam/orca/workspaces/**`, `C:/Users/islam/.qrag/**`, `C:/Users/islam/.gemini/**`, `C:/Users/islam/.local/**`, `C:/Users/islam/.orca/**`, `<SANDBOX>/{qrag_home,fixtures,src,venv,traces,agy_home,stage_docs}/**`
-- **Guardrail Checks:** `11`
+- **Blocked Path Patterns:** `D:/p/**`, `<HOST_HOME>/orca/workspaces/**`, `<REPO>/**`, `<HOST_HOME>/.qrag/**`, `<HOST_HOME>/.gemini/**`, `<HOST_HOME>/.local/**`, `<HOST_HOME>/.orca/**`, `<SANDBOX>/{qrag_home,fixtures,src,venv,traces,agy_home,stage_docs}/**`
+- **Guardrail Checks:** `15`
 - **Guardrail Violations:** `0` (`[]`)

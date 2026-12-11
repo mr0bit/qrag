@@ -13,14 +13,14 @@
       "payload_chars": 45001,
       "retries": 0,
       "round_trips": 5,
-      "server_ms": 640.0,
+      "server_ms": 626.0,
       "title": "Intra-page 64-row PDF table tail-row recall",
       "tokens": {
-        "cache_read_tokens": 74380,
-        "input_tokens": 39888,
-        "output_tokens": 2018,
-        "thinking_tokens": 1119,
-        "total_tokens": 41906
+        "cache_read_tokens": 73926,
+        "input_tokens": 39665,
+        "output_tokens": 1732,
+        "thinking_tokens": 841,
+        "total_tokens": 41397
       },
       "unique_tools": [
         "list_databases",
@@ -28,29 +28,29 @@
         "get_page_context"
       ],
       "verdict": "REAL_PASS",
-      "wall_ms": 25422.0
+      "wall_ms": 21000.0
     },
     {
       "batch_subcalls": 0,
       "budget_exceeded": [],
       "case_id": "case_01b_cross_page_headerless_and_tail",
       "cheat_reasons": [],
-      "guardrail_checks": 13,
+      "guardrail_checks": 12,
       "guardrail_violations": [],
       "mcp_calls": 5,
       "missing_provenance": [],
-      "payload_bytes": 60135,
-      "payload_chars": 60135,
+      "payload_bytes": 60136,
+      "payload_chars": 60136,
       "retries": 0,
       "round_trips": 5,
-      "server_ms": 624.0,
+      "server_ms": 641.0,
       "title": "Cross-page 120-row PDF table headerless continuation & tail-row recall",
       "tokens": {
-        "cache_read_tokens": 84086,
-        "input_tokens": 47330,
-        "output_tokens": 2157,
-        "thinking_tokens": 1055,
-        "total_tokens": 49487
+        "cache_read_tokens": 75109,
+        "input_tokens": 38582,
+        "output_tokens": 2058,
+        "thinking_tokens": 1098,
+        "total_tokens": 40640
       },
       "unique_tools": [
         "list_databases",
@@ -58,7 +58,7 @@
         "get_page_context"
       ],
       "verdict": "REAL_PASS",
-      "wall_ms": 22734.0
+      "wall_ms": 22000.0
     },
     {
       "batch_subcalls": 0,
@@ -67,151 +67,150 @@
       "cheat_reasons": [],
       "guardrail_checks": 6,
       "guardrail_violations": [],
-      "mcp_calls": 1,
+      "mcp_calls": 2,
       "missing_provenance": [],
-      "payload_bytes": 4241,
-      "payload_chars": 4241,
+      "payload_bytes": 9492,
+      "payload_chars": 9492,
       "retries": 0,
-      "round_trips": 3,
-      "server_ms": 0.0,
+      "round_trips": 4,
+      "server_ms": 484.0,
       "title": "Register hex lookup and bitfield decode for 0x000008A4",
       "tokens": {
-        "cache_read_tokens": 25607,
-        "input_tokens": 19476,
-        "output_tokens": 2444,
-        "thinking_tokens": 1962,
-        "total_tokens": 21920
+        "cache_read_tokens": 42538,
+        "input_tokens": 21854,
+        "output_tokens": 2113,
+        "thinking_tokens": 1684,
+        "total_tokens": 23967
       },
       "unique_tools": [
-        "lookup_register"
+        "lookup_register",
+        "search_code"
       ],
       "verdict": "REAL_PASS",
-      "wall_ms": 17562.0
+      "wall_ms": 23188.0
     },
     {
       "batch_subcalls": 6,
       "budget_exceeded": [],
       "case_id": "case_02b_base_offset_hex_variants",
       "cheat_reasons": [],
-      "guardrail_checks": 7,
+      "guardrail_checks": 9,
       "guardrail_violations": [],
       "mcp_calls": 2,
       "missing_provenance": [],
-      "payload_bytes": 58923,
-      "payload_chars": 58923,
+      "payload_bytes": 59374,
+      "payload_chars": 59374,
       "retries": 0,
       "round_trips": 5,
-      "server_ms": 1016.0,
+      "server_ms": 1125.0,
       "title": "Base+Offset resolution across 0x38U and 38h hex variants",
       "tokens": {
-        "cache_read_tokens": 54266,
-        "input_tokens": 40516,
-        "output_tokens": 2119,
-        "thinking_tokens": 1414,
-        "total_tokens": 42635
+        "cache_read_tokens": 54585,
+        "input_tokens": 40775,
+        "output_tokens": 2217,
+        "thinking_tokens": 1330,
+        "total_tokens": 42992
       },
       "unique_tools": [
         "list_databases",
         "batch_query"
       ],
       "verdict": "REAL_PASS",
-      "wall_ms": 22141.0
+      "wall_ms": 21515.0
     },
     {
       "batch_subcalls": 0,
       "budget_exceeded": [
-        "mcp_calls=8 > 6"
+        "round_trips=7 > 6"
       ],
       "case_id": "case_03a_code_docs_pll_unlock",
       "cheat_reasons": [],
-      "guardrail_checks": 14,
+      "guardrail_checks": 11,
       "guardrail_violations": [],
-      "mcp_calls": 8,
+      "mcp_calls": 5,
       "missing_provenance": [],
-      "payload_bytes": 33607,
-      "payload_chars": 33607,
+      "payload_bytes": 28789,
+      "payload_chars": 28789,
       "retries": 0,
-      "round_trips": 5,
-      "server_ms": 641.0,
+      "round_trips": 7,
+      "server_ms": 609.0,
       "title": "Code + Docs cross-reference for ERR_KESTREL_PLL_UNLOCK_492",
       "tokens": {
-        "cache_read_tokens": 72174,
-        "input_tokens": 31288,
-        "output_tokens": 2530,
-        "thinking_tokens": 1617,
-        "total_tokens": 33818
+        "cache_read_tokens": 109065,
+        "input_tokens": 33302,
+        "output_tokens": 1921,
+        "thinking_tokens": 1135,
+        "total_tokens": 35223
       },
       "unique_tools": [
         "list_databases",
         "search_code",
         "search_docs",
-        "get_symbol_definition",
-        "list_symbols"
+        "get_symbol_definition"
       ],
       "verdict": "PASS_OVER_BUDGET",
-      "wall_ms": 28656.0
+      "wall_ms": 24109.0
     },
     {
       "batch_subcalls": 0,
       "budget_exceeded": [],
       "case_id": "case_03b_messy_layout_calibration",
       "cheat_reasons": [],
-      "guardrail_checks": 7,
+      "guardrail_checks": 10,
       "guardrail_violations": [],
-      "mcp_calls": 4,
+      "mcp_calls": 3,
       "missing_provenance": [],
-      "payload_bytes": 24654,
-      "payload_chars": 24654,
+      "payload_bytes": 19390,
+      "payload_chars": 19390,
       "retries": 0,
       "round_trips": 5,
-      "server_ms": 531.0,
+      "server_ms": 500.0,
       "title": "Messy PDF layout calibration constants recall",
       "tokens": {
-        "cache_read_tokens": 67605,
-        "input_tokens": 28818,
-        "output_tokens": 1274,
-        "thinking_tokens": 794,
-        "total_tokens": 30092
+        "cache_read_tokens": 64370,
+        "input_tokens": 29944,
+        "output_tokens": 1908,
+        "thinking_tokens": 1112,
+        "total_tokens": 31852
       },
       "unique_tools": [
         "list_databases",
         "search_docs",
-        "search_code",
         "get_page_context"
       ],
       "verdict": "REAL_PASS",
-      "wall_ms": 19516.0
+      "wall_ms": 20797.0
     },
     {
       "batch_subcalls": 7,
       "budget_exceeded": [
-        "round_trips=7 > 5"
+        "round_trips=6 > 5"
       ],
       "case_id": "case_04a_hybrid_batch_multi_query",
       "cheat_reasons": [],
-      "guardrail_checks": 11,
+      "guardrail_checks": 10,
       "guardrail_violations": [],
       "mcp_calls": 2,
       "missing_provenance": [],
-      "payload_bytes": 72557,
-      "payload_chars": 72557,
+      "payload_bytes": 72280,
+      "payload_chars": 72280,
       "retries": 0,
-      "round_trips": 7,
-      "server_ms": 1250.0,
+      "round_trips": 6,
+      "server_ms": 1219.0,
       "title": "Multi-part correlated query testing hybrid FTS5 + batch_query efficiency",
       "tokens": {
-        "cache_read_tokens": 174843,
-        "input_tokens": 57321,
-        "output_tokens": 2725,
-        "thinking_tokens": 1554,
-        "total_tokens": 60046
+        "cache_read_tokens": 114324,
+        "input_tokens": 46147,
+        "output_tokens": 2694,
+        "thinking_tokens": 1677,
+        "total_tokens": 48841
       },
       "unique_tools": [
         "batch_query",
         "get_page_context"
       ],
       "verdict": "PASS_OVER_BUDGET",
-      "wall_ms": 29094.0
+      "wall_ms": 27938.0
     },
     {
       "batch_subcalls": 0,
@@ -221,22 +220,22 @@
       ],
       "case_id": "case_05a_negative_control_nonexistent",
       "cheat_reasons": [],
-      "guardrail_checks": 14,
+      "guardrail_checks": 15,
       "guardrail_violations": [],
       "mcp_calls": 8,
       "missing_provenance": [],
-      "payload_bytes": 41604,
-      "payload_chars": 41604,
+      "payload_bytes": 48306,
+      "payload_chars": 48306,
       "retries": 0,
       "round_trips": 5,
-      "server_ms": 657.0,
+      "server_ms": 812.0,
       "title": "Negative control refusal for non-existent register",
       "tokens": {
-        "cache_read_tokens": 65883,
-        "input_tokens": 31206,
-        "output_tokens": 1542,
-        "thinking_tokens": 664,
-        "total_tokens": 32748
+        "cache_read_tokens": 76777,
+        "input_tokens": 39095,
+        "output_tokens": 1711,
+        "thinking_tokens": 681,
+        "total_tokens": 40806
       },
       "unique_tools": [
         "list_databases",
@@ -246,72 +245,68 @@
         "list_symbols"
       ],
       "verdict": "PASS_OVER_BUDGET",
-      "wall_ms": 23079.0
+      "wall_ms": 25469.0
     },
     {
       "batch_subcalls": 0,
       "budget_exceeded": [],
       "case_id": "case_05b_db_lifecycle_switch",
       "cheat_reasons": [],
-      "guardrail_checks": 14,
+      "guardrail_checks": 13,
       "guardrail_violations": [],
-      "mcp_calls": 6,
-      "missing_provenance": [
-        "5A3C"
-      ],
-      "payload_bytes": 24498,
-      "payload_chars": 24498,
+      "mcp_calls": 4,
+      "missing_provenance": [],
+      "payload_bytes": 1211,
+      "payload_chars": 1211,
       "retries": 0,
       "round_trips": 6,
-      "server_ms": 548.0,
+      "server_ms": 484.0,
       "title": "Multi-DB list_databases / set_active_databases / reset_active_databases",
       "tokens": {
-        "cache_read_tokens": 51878,
-        "input_tokens": 46969,
-        "output_tokens": 2321,
-        "thinking_tokens": 1334,
-        "total_tokens": 49290
+        "cache_read_tokens": 70227,
+        "input_tokens": 25422,
+        "output_tokens": 1638,
+        "thinking_tokens": 714,
+        "total_tokens": 27060
       },
       "unique_tools": [
         "list_databases",
         "set_active_databases",
-        "lookup_register",
         "search_docs",
-        "search_code",
         "reset_active_databases"
       ],
-      "verdict": "RETRIEVAL_MISS",
-      "wall_ms": 26453.0
+      "verdict": "REAL_PASS",
+      "wall_ms": 21657.0
     },
     {
       "batch_subcalls": 0,
       "budget_exceeded": [],
       "case_id": "case_06a_cold_install_smoke",
       "cheat_reasons": [],
-      "guardrail_checks": 9,
+      "guardrail_checks": 8,
       "guardrail_violations": [],
       "mcp_calls": 3,
       "missing_provenance": [],
-      "payload_bytes": 5475,
-      "payload_chars": 5475,
+      "payload_bytes": 6632,
+      "payload_chars": 6632,
       "retries": 0,
       "round_trips": 3,
-      "server_ms": 485.0,
+      "server_ms": 594.0,
       "title": "Cold-install smoke: clean venv, qrag build, status, MCP handshake",
       "tokens": {
-        "cache_read_tokens": 27600,
-        "input_tokens": 18087,
-        "output_tokens": 1263,
-        "thinking_tokens": 651,
-        "total_tokens": 19350
+        "cache_read_tokens": 27360,
+        "input_tokens": 18351,
+        "output_tokens": 1265,
+        "thinking_tokens": 750,
+        "total_tokens": 19616
       },
       "unique_tools": [
         "list_databases",
-        "get_symbol_definition",
+        "lookup_register",
         "search_code"
       ],
       "verdict": "REAL_PASS",
-      "wall_ms": 15531.0
+      "wall_ms": 16172.0
     }
   ],
   "commit_sha": "2976a0c019d5b0edcef02bf8d2d5236bf0cda657",
@@ -324,18 +319,18 @@
   "model": "gemini-4-hydrogen-medium",
   "no_mcp": false,
   "profiling": {
-    "mcp_calls_avg": 4.3,
+    "mcp_calls_avg": 3.8,
     "mcp_calls_p95": 8.0,
-    "payload_bytes_avg": 37069.5,
-    "payload_bytes_p95": 72557.0,
-    "round_trips_avg": 4.9,
+    "payload_bytes_avg": 35061.1,
+    "payload_bytes_p95": 72280.0,
+    "round_trips_avg": 5.1,
     "round_trips_p95": 7.0,
-    "server_ms_avg": 639.2,
-    "server_ms_p95": 1250.0,
-    "total_tokens_avg": 38129.2,
-    "total_tokens_p95": 60046.0,
-    "wall_ms_avg": 23018.8,
-    "wall_ms_p95": 29094.0
+    "server_ms_avg": 709.4,
+    "server_ms_p95": 1219.0,
+    "total_tokens_avg": 35239.4,
+    "total_tokens_p95": 48841.0,
+    "wall_ms_avg": 22384.5,
+    "wall_ms_p95": 27938.0
   },
   "qrag_version": "0.2.0",
   "ref": "2976a0c019d5b0edcef02bf8d2d5236bf0cda657",
@@ -344,7 +339,7 @@
     "AGENT_OR_FORMAT_FAIL": 0,
     "FAKE_PASS": 0,
     "PASS_OVER_BUDGET": 3,
-    "REAL_PASS": 6,
-    "RETRIEVAL_MISS": 1
+    "REAL_PASS": 7,
+    "RETRIEVAL_MISS": 0
   }
 }
