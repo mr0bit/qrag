@@ -1,0 +1,55 @@
+suite: code_docs_crossref
+cases:
+  - id: case_03a_code_docs_pll_unlock
+    title: "Code + Docs cross-reference for ERR_KESTREL_PLL_UNLOCK_492"
+    dbs: ["kestrel-main"]
+    input_files:
+      - "code/kestrel_pmu_driver.py"
+      - "pdfs/kestrel_x9_trm_registers.pdf"
+    prompt: |
+      Using only the qrag MCP tools, cross-reference `ERR_KESTREL_PLL_UNLOCK_492` across both the driver code and the TRM documentation.
+      Return the numeric error code, the Python recovery function name, and the required PLL_RST_N pulse duration in microseconds.
+    schema:
+      type: object
+      properties:
+        found: { type: boolean }
+        error_code: { type: integer }
+        driver_function: { type: string }
+        pulse_duration_us: { type: number }
+      required: ["found", "error_code", "driver_function", "pulse_duration_us"]
+    expected:
+      found: { matcher: exact, value: true }
+      error_code: { matcher: exact, value: -492 }
+      driver_function: { matcher: exact, value: "kestrel_recover_pll_unlock" }
+      pulse_duration_us: { matcher: numeric_tolerance, value: 120, tolerance: 0.1 }
+    provenance_tokens: ["ERR_KESTREL_PLL_UNLOCK_492", "kestrel_recover_pll_unlock", "120"]
+    budgets:
+      max_mcp_calls: 6
+      max_round_trips: 6
+      max_wall_ms: 90000
+
+  - id: case_03b_messy_layout_calibration
+    title: "Messy PDF layout calibration constants recall"
+    dbs: ["kestrel-main"]
+    input_files:
+      - "pdfs/kestrel_x9_messy_layout.pdf"
+      - "docs_text/kestrel_x9_messy_layout.source.md"
+    prompt: |
+      Using only the qrag MCP tools, look up the nominal values for `ADC_GAIN_CAL_Q12` and `TEMP_SLOPE_MV_C` in the KESTREL_SOC_X9 Analog Calibration & Errata sheet.
+      Return the exact JSON matching the schema. Do not guess.
+    schema:
+      type: object
+      properties:
+        found: { type: boolean }
+        adc_gain_cal_q12: { type: number }
+        temp_slope_mv_c: { type: number }
+      required: ["found", "adc_gain_cal_q12", "temp_slope_mv_c"]
+    expected:
+      found: { matcher: exact, value: true }
+      adc_gain_cal_q12: { matcher: numeric_tolerance, value: 1.0472, tolerance: 0.0005 }
+      temp_slope_mv_c: { matcher: numeric_tolerance, value: -2.14, tolerance: 0.01 }
+    provenance_tokens: ["ADC_GAIN_CAL_Q12", "1.0472", "-2.14"]
+    budgets:
+      max_mcp_calls: 6
+      max_round_trips: 6
+      max_wall_ms: 90000

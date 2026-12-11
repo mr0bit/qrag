@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import pathlib
 import struct
 from typing import Sequence
@@ -12,8 +13,15 @@ MODEL_NAME = "all-MiniLM-L6-v2"
 EMBEDDING_DIM = 384
 _MAX_LENGTH = 128
 
+def _default_runtime_model() -> pathlib.Path:
+    qrag_home = os.getenv("QRAG_HOME")
+    base = pathlib.Path(qrag_home).expanduser() if qrag_home else (pathlib.Path.home() / ".qrag")
+    return base / "models" / MODEL_NAME
+
+
 _BUNDLED_MODEL = pathlib.Path(__file__).parent / "models" / MODEL_NAME
-_RUNTIME_MODEL = pathlib.Path.home() / ".qrag" / "models" / MODEL_NAME
+_RUNTIME_MODEL = _default_runtime_model()
+_INITIAL_RUNTIME_MODEL = _RUNTIME_MODEL
 _HF_REPO = f"Xenova/{MODEL_NAME}"
 _MODEL_FILES = ["tokenizer.json", "tokenizer_config.json", "onnx/model.onnx"]
 
@@ -43,9 +51,27 @@ def default_batch_size(device: str) -> int:
     return 1024 if device == "cuda" else 256
 
 
+def _runtime_model_dir() -> pathlib.Path:
+    if _RUNTIME_MODEL != _INITIAL_RUNTIME_MODEL:
+        return _RUNTIME_MODEL
+    qrag_home = os.getenv("QRAG_HOME")
+    if qrag_home:
+        return pathlib.Path(qrag_home).expanduser() / "models" / MODEL_NAME
+    return _RUNTIME_MODEL
+
+
+def _is_valid_model_dir(candidate: pathlib.Path) -> bool:
+    return (candidate / "onnx" / "model.onnx").is_file() and (candidate / "tokenizer.json").is_file()
+
+
 def _locate_model_dir() -> pathlib.Path | None:
-    for candidate in (_BUNDLED_MODEL, _RUNTIME_MODEL):
-        if (candidate / "onnx" / "model.onnx").is_file() and (candidate / "tokenizer.json").is_file():
+    env_model_dir = os.getenv("QRAG_MODEL_DIR")
+    if env_model_dir:
+        candidate = pathlib.Path(env_model_dir).expanduser()
+        if _is_valid_model_dir(candidate):
+            return candidate
+    for candidate in (_BUNDLED_MODEL, _runtime_model_dir()):
+        if _is_valid_model_dir(candidate):
             return candidate
     return None
 
@@ -101,17 +127,18 @@ def _raise_model_load_error(exc: Exception, *, downloading: bool = False) -> Non
 def _download_model() -> pathlib.Path:
     from huggingface_hub import hf_hub_download
 
-    _RUNTIME_MODEL.mkdir(parents=True, exist_ok=True)
+    runtime_dir = _runtime_model_dir()
+    runtime_dir.mkdir(parents=True, exist_ok=True)
     try:
         for filename in _MODEL_FILES:
             hf_hub_download(
                 repo_id=_HF_REPO,
                 filename=filename,
-                local_dir=str(_RUNTIME_MODEL),
+                local_dir=str(runtime_dir),
             )
     except Exception as exc:
         _raise_model_load_error(exc, downloading=True)
-    return _RUNTIME_MODEL
+    return runtime_dir
 
 
 def _load(device: str = "cpu"):

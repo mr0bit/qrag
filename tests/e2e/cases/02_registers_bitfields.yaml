@@ -1,0 +1,60 @@
+suite: registers_bitfields
+cases:
+  - id: case_02a_register_hex_and_bitfield_decode
+    title: "Register hex lookup and bitfield decode for 0x000008A4"
+    dbs: ["kestrel-main"]
+    input_files:
+      - "pdfs/kestrel_x9_trm_registers.pdf"
+      - "code/kestrel_soc_x9_regs.h"
+    prompt: |
+      Using only the qrag MCP tools, look up register `KESTREL_PMU_FAULT_STAT` and decode the raw 32-bit value `0x000008A4` according to its bitfield specification.
+      Return the exact JSON matching the schema. Do not guess.
+    schema:
+      type: object
+      properties:
+        found: { type: boolean }
+        register_address: { type: string }
+        therm_trip: { type: integer }
+        rail_droop: { type: integer }
+        wdt_expired: { type: integer }
+        vref_lock: { type: integer }
+      required: ["found", "register_address", "therm_trip", "rail_droop", "wdt_expired", "vref_lock"]
+    expected:
+      found: { matcher: exact, value: true }
+      register_address: { matcher: hex_equal, value: "0x7A4001C8" }
+      therm_trip: { matcher: exact, value: 1 }
+      rail_droop: { matcher: exact, value: 5 }
+      wdt_expired: { matcher: exact, value: 1 }
+      vref_lock: { matcher: exact, value: 0 }
+    provenance_tokens: ["KESTREL_PMU_FAULT_STAT", "01C8", "RAIL_DROOP"]
+    budgets:
+      max_mcp_calls: 6
+      max_round_trips: 6
+      max_wall_ms: 90000
+
+  - id: case_02b_base_offset_hex_variants
+    title: "Base+Offset resolution across 0x38U and 38h hex variants"
+    dbs: ["kestrel-main"]
+    input_files:
+      - "pdfs/kestrel_x9_trm_registers.pdf"
+      - "code/kestrel_soc_x9_regs.h"
+      - "code/kestrel_spi_bridge.c"
+    prompt: |
+      Using only the qrag MCP tools, find the full 32-bit physical addresses of `KESTREL_SPI_CTRL` (offset 38h) and `KESTREL_PMU_RAIL_CTRL` (offset 0x38U).
+      Return the exact JSON matching the schema. Do not guess.
+    schema:
+      type: object
+      properties:
+        found: { type: boolean }
+        spi_ctrl_addr: { type: string }
+        pmu_rail_ctrl_addr: { type: string }
+      required: ["found", "spi_ctrl_addr", "pmu_rail_ctrl_addr"]
+    expected:
+      found: { matcher: exact, value: true }
+      spi_ctrl_addr: { matcher: hex_equal, value: "0x7B200038" }
+      pmu_rail_ctrl_addr: { matcher: hex_equal, value: "0x7A400038" }
+    provenance_tokens: ["7B20", "7A40", "0038"]
+    budgets:
+      max_mcp_calls: 6
+      max_round_trips: 6
+      max_wall_ms: 90000

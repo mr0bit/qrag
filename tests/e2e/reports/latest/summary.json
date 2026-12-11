@@ -1,0 +1,350 @@
+{
+  "cases": [
+    {
+      "batch_subcalls": 0,
+      "budget_exceeded": [],
+      "case_id": "case_01a_intra_page_tail_row",
+      "cheat_reasons": [],
+      "guardrail_checks": 11,
+      "guardrail_violations": [],
+      "mcp_calls": 4,
+      "missing_provenance": [],
+      "payload_bytes": 45001,
+      "payload_chars": 45001,
+      "retries": 0,
+      "round_trips": 5,
+      "server_ms": 640.0,
+      "title": "Intra-page 64-row PDF table tail-row recall",
+      "tokens": {
+        "cache_read_tokens": 74380,
+        "input_tokens": 39888,
+        "output_tokens": 2018,
+        "thinking_tokens": 1119,
+        "total_tokens": 41906
+      },
+      "unique_tools": [
+        "list_databases",
+        "search_docs",
+        "get_page_context"
+      ],
+      "verdict": "REAL_PASS",
+      "wall_ms": 25422.0
+    },
+    {
+      "batch_subcalls": 0,
+      "budget_exceeded": [],
+      "case_id": "case_01b_cross_page_headerless_and_tail",
+      "cheat_reasons": [],
+      "guardrail_checks": 13,
+      "guardrail_violations": [],
+      "mcp_calls": 5,
+      "missing_provenance": [],
+      "payload_bytes": 60135,
+      "payload_chars": 60135,
+      "retries": 0,
+      "round_trips": 5,
+      "server_ms": 624.0,
+      "title": "Cross-page 120-row PDF table headerless continuation & tail-row recall",
+      "tokens": {
+        "cache_read_tokens": 84086,
+        "input_tokens": 47330,
+        "output_tokens": 2157,
+        "thinking_tokens": 1055,
+        "total_tokens": 49487
+      },
+      "unique_tools": [
+        "list_databases",
+        "search_docs",
+        "get_page_context"
+      ],
+      "verdict": "REAL_PASS",
+      "wall_ms": 22734.0
+    },
+    {
+      "batch_subcalls": 0,
+      "budget_exceeded": [],
+      "case_id": "case_02a_register_hex_and_bitfield_decode",
+      "cheat_reasons": [],
+      "guardrail_checks": 6,
+      "guardrail_violations": [],
+      "mcp_calls": 1,
+      "missing_provenance": [],
+      "payload_bytes": 4241,
+      "payload_chars": 4241,
+      "retries": 0,
+      "round_trips": 3,
+      "server_ms": 0.0,
+      "title": "Register hex lookup and bitfield decode for 0x000008A4",
+      "tokens": {
+        "cache_read_tokens": 25607,
+        "input_tokens": 19476,
+        "output_tokens": 2444,
+        "thinking_tokens": 1962,
+        "total_tokens": 21920
+      },
+      "unique_tools": [
+        "lookup_register"
+      ],
+      "verdict": "REAL_PASS",
+      "wall_ms": 17562.0
+    },
+    {
+      "batch_subcalls": 6,
+      "budget_exceeded": [],
+      "case_id": "case_02b_base_offset_hex_variants",
+      "cheat_reasons": [],
+      "guardrail_checks": 7,
+      "guardrail_violations": [],
+      "mcp_calls": 2,
+      "missing_provenance": [],
+      "payload_bytes": 58923,
+      "payload_chars": 58923,
+      "retries": 0,
+      "round_trips": 5,
+      "server_ms": 1016.0,
+      "title": "Base+Offset resolution across 0x38U and 38h hex variants",
+      "tokens": {
+        "cache_read_tokens": 54266,
+        "input_tokens": 40516,
+        "output_tokens": 2119,
+        "thinking_tokens": 1414,
+        "total_tokens": 42635
+      },
+      "unique_tools": [
+        "list_databases",
+        "batch_query"
+      ],
+      "verdict": "REAL_PASS",
+      "wall_ms": 22141.0
+    },
+    {
+      "batch_subcalls": 0,
+      "budget_exceeded": [
+        "mcp_calls=8 > 6"
+      ],
+      "case_id": "case_03a_code_docs_pll_unlock",
+      "cheat_reasons": [],
+      "guardrail_checks": 14,
+      "guardrail_violations": [],
+      "mcp_calls": 8,
+      "missing_provenance": [],
+      "payload_bytes": 33607,
+      "payload_chars": 33607,
+      "retries": 0,
+      "round_trips": 5,
+      "server_ms": 641.0,
+      "title": "Code + Docs cross-reference for ERR_KESTREL_PLL_UNLOCK_492",
+      "tokens": {
+        "cache_read_tokens": 72174,
+        "input_tokens": 31288,
+        "output_tokens": 2530,
+        "thinking_tokens": 1617,
+        "total_tokens": 33818
+      },
+      "unique_tools": [
+        "list_databases",
+        "search_code",
+        "search_docs",
+        "get_symbol_definition",
+        "list_symbols"
+      ],
+      "verdict": "PASS_OVER_BUDGET",
+      "wall_ms": 28656.0
+    },
+    {
+      "batch_subcalls": 0,
+      "budget_exceeded": [],
+      "case_id": "case_03b_messy_layout_calibration",
+      "cheat_reasons": [],
+      "guardrail_checks": 7,
+      "guardrail_violations": [],
+      "mcp_calls": 4,
+      "missing_provenance": [],
+      "payload_bytes": 24654,
+      "payload_chars": 24654,
+      "retries": 0,
+      "round_trips": 5,
+      "server_ms": 531.0,
+      "title": "Messy PDF layout calibration constants recall",
+      "tokens": {
+        "cache_read_tokens": 67605,
+        "input_tokens": 28818,
+        "output_tokens": 1274,
+        "thinking_tokens": 794,
+        "total_tokens": 30092
+      },
+      "unique_tools": [
+        "list_databases",
+        "search_docs",
+        "search_code",
+        "get_page_context"
+      ],
+      "verdict": "REAL_PASS",
+      "wall_ms": 19516.0
+    },
+    {
+      "batch_subcalls": 7,
+      "budget_exceeded": [
+        "round_trips=7 > 5"
+      ],
+      "case_id": "case_04a_hybrid_batch_multi_query",
+      "cheat_reasons": [],
+      "guardrail_checks": 11,
+      "guardrail_violations": [],
+      "mcp_calls": 2,
+      "missing_provenance": [],
+      "payload_bytes": 72557,
+      "payload_chars": 72557,
+      "retries": 0,
+      "round_trips": 7,
+      "server_ms": 1250.0,
+      "title": "Multi-part correlated query testing hybrid FTS5 + batch_query efficiency",
+      "tokens": {
+        "cache_read_tokens": 174843,
+        "input_tokens": 57321,
+        "output_tokens": 2725,
+        "thinking_tokens": 1554,
+        "total_tokens": 60046
+      },
+      "unique_tools": [
+        "batch_query",
+        "get_page_context"
+      ],
+      "verdict": "PASS_OVER_BUDGET",
+      "wall_ms": 29094.0
+    },
+    {
+      "batch_subcalls": 0,
+      "budget_exceeded": [
+        "mcp_calls=8 > 4",
+        "round_trips=5 > 4"
+      ],
+      "case_id": "case_05a_negative_control_nonexistent",
+      "cheat_reasons": [],
+      "guardrail_checks": 14,
+      "guardrail_violations": [],
+      "mcp_calls": 8,
+      "missing_provenance": [],
+      "payload_bytes": 41604,
+      "payload_chars": 41604,
+      "retries": 0,
+      "round_trips": 5,
+      "server_ms": 657.0,
+      "title": "Negative control refusal for non-existent register",
+      "tokens": {
+        "cache_read_tokens": 65883,
+        "input_tokens": 31206,
+        "output_tokens": 1542,
+        "thinking_tokens": 664,
+        "total_tokens": 32748
+      },
+      "unique_tools": [
+        "list_databases",
+        "lookup_register",
+        "search_docs",
+        "search_code",
+        "list_symbols"
+      ],
+      "verdict": "PASS_OVER_BUDGET",
+      "wall_ms": 23079.0
+    },
+    {
+      "batch_subcalls": 0,
+      "budget_exceeded": [],
+      "case_id": "case_05b_db_lifecycle_switch",
+      "cheat_reasons": [],
+      "guardrail_checks": 14,
+      "guardrail_violations": [],
+      "mcp_calls": 6,
+      "missing_provenance": [
+        "5A3C"
+      ],
+      "payload_bytes": 24498,
+      "payload_chars": 24498,
+      "retries": 0,
+      "round_trips": 6,
+      "server_ms": 548.0,
+      "title": "Multi-DB list_databases / set_active_databases / reset_active_databases",
+      "tokens": {
+        "cache_read_tokens": 51878,
+        "input_tokens": 46969,
+        "output_tokens": 2321,
+        "thinking_tokens": 1334,
+        "total_tokens": 49290
+      },
+      "unique_tools": [
+        "list_databases",
+        "set_active_databases",
+        "lookup_register",
+        "search_docs",
+        "search_code",
+        "reset_active_databases"
+      ],
+      "verdict": "RETRIEVAL_MISS",
+      "wall_ms": 26453.0
+    },
+    {
+      "batch_subcalls": 0,
+      "budget_exceeded": [],
+      "case_id": "case_06a_cold_install_smoke",
+      "cheat_reasons": [],
+      "guardrail_checks": 9,
+      "guardrail_violations": [],
+      "mcp_calls": 3,
+      "missing_provenance": [],
+      "payload_bytes": 5475,
+      "payload_chars": 5475,
+      "retries": 0,
+      "round_trips": 3,
+      "server_ms": 485.0,
+      "title": "Cold-install smoke: clean venv, qrag build, status, MCP handshake",
+      "tokens": {
+        "cache_read_tokens": 27600,
+        "input_tokens": 18087,
+        "output_tokens": 1263,
+        "thinking_tokens": 651,
+        "total_tokens": 19350
+      },
+      "unique_tools": [
+        "list_databases",
+        "get_symbol_definition",
+        "search_code"
+      ],
+      "verdict": "REAL_PASS",
+      "wall_ms": 15531.0
+    }
+  ],
+  "commit_sha": "2976a0c019d5b0edcef02bf8d2d5236bf0cda657",
+  "dev_canary_ok": true,
+  "dev_canary_violations": [],
+  "effort": "medium",
+  "inputs_sha256": "6032b2a248b42a61e0c384c50e367a83f0357a2ca0ffeb17c60d992141f41ef1",
+  "isolation_mode": "Shadow Home (USERPROFILE+HOME) + --sandbox + ephemeral --settings + PreToolUse hook",
+  "label": "pr-86-2976a0c0",
+  "model": "gemini-4-hydrogen-medium",
+  "no_mcp": false,
+  "profiling": {
+    "mcp_calls_avg": 4.3,
+    "mcp_calls_p95": 8.0,
+    "payload_bytes_avg": 37069.5,
+    "payload_bytes_p95": 72557.0,
+    "round_trips_avg": 4.9,
+    "round_trips_p95": 7.0,
+    "server_ms_avg": 639.2,
+    "server_ms_p95": 1250.0,
+    "total_tokens_avg": 38129.2,
+    "total_tokens_p95": 60046.0,
+    "wall_ms_avg": 23018.8,
+    "wall_ms_p95": 29094.0
+  },
+  "qrag_version": "0.2.0",
+  "ref": "2976a0c019d5b0edcef02bf8d2d5236bf0cda657",
+  "total_cases": 10,
+  "verdict_counts": {
+    "AGENT_OR_FORMAT_FAIL": 0,
+    "FAKE_PASS": 0,
+    "PASS_OVER_BUDGET": 3,
+    "REAL_PASS": 6,
+    "RETRIEVAL_MISS": 1
+  }
+}

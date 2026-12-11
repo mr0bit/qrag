@@ -1,0 +1,24 @@
+suite: smoke
+cases:
+  - id: case_06a_cold_install_smoke
+    title: "Cold-install smoke: clean venv, qrag build, status, MCP handshake"
+    dbs: ["kestrel-main"]
+    input_files:
+      - "code/kestrel_soc_x9_regs.h"
+    prompt: |
+      Using only the qrag MCP tools, list the active databases and look up the base address of `KESTREL_PMU_BASE`.
+      Return the exact JSON matching the schema.
+    schema:
+      type: object
+      properties:
+        found: { type: boolean }
+        pmu_base: { type: string }
+      required: ["found", "pmu_base"]
+    expected:
+      found: { matcher: exact, value: true }
+      pmu_base: { matcher: hex_equal, value: "0x7A400000" }
+    provenance_tokens: ["KESTREL_PMU_BASE", "7A400000"]
+    budgets:
+      max_mcp_calls: 5
+      max_round_trips: 5
+      max_wall_ms: 60000

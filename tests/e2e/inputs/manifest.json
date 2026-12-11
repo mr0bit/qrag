@@ -1,0 +1,20 @@
+{
+  "files": {
+    "code/kestrel_pmu_driver.py": "8e4e0ae604faabca3293b3cb05d687a8ced03838ae9c1f942089132997ccfffe",
+    "code/kestrel_soc_x9_regs.h": "051a463c6f212cc981340a5ab5f680ada11265e4cebaf9148345d61c4b213b6c",
+    "code/kestrel_spi_bridge.c": "9b159ac2077b561d149fbb64ec4ae1c24e4b6f0765f4be910e897fb844341294",
+    "docs_text/kestrel_x9_extra_trim.source.md": "b9ad4b89739d0be7e34093d91d189f53049ea50cb31cfad792861dd46a4ee116",
+    "docs_text/kestrel_x9_long_table.source.md": "5660214b734401b75745512e62d2dd322349e9b8686606f6666a5999b4747ff6",
+    "docs_text/kestrel_x9_messy_layout.source.md": "a9b84da0e3f5452f9e7a961f2d88819b5ef39fa27aa1260d4a4cd11481f75dd9",
+    "docs_text/kestrel_x9_trm_registers.source.md": "ef75c49ba55e8bc421e6a33e3b368011d9124aeca8e795944ba3d1ee3eb1e83e",
+    "pdfs/kestrel_x9_extra_trim.pdf": "15ad12b4c53e881908b02048bb9c68aadbb22bcdb9dbc825fc08ae4d10c6fc5d",
+    "pdfs/kestrel_x9_long_table.pdf": "f21234928e7f90f99295b82f937987f3de58f4e403c8dc43d2586f2f167412dc",
+    "pdfs/kestrel_x9_messy_layout.pdf": "e7a557790d07d6d26ed188688d8f46a461d20bead1943a94d923771827c33bfb",
+    "pdfs/kestrel_x9_trm_registers.pdf": "281654f85c10203ddb0fe70eb82de86feb710fb199f4cdaeb7c9b3a22b6e0c63",
+    "specs/kestrel_x9_extra_trim.yaml": "7e8a3add36c903764798cc39c97ebb00442ec3adb9d68a4bc19e1be4a080f611",
+    "specs/kestrel_x9_long_table.yaml": "2df87fe013b579afb8cafeda1e4bb49a3741f4e3437ab8c367265cb3d2c0d573",
+    "specs/kestrel_x9_messy_layout.yaml": "a027e93f5ec242b0e9bb7d62d845b7ca047fc98d0c5f43d539d67100ba2e5a66",
+    "specs/kestrel_x9_trm_registers.yaml": "8c7c224e53ae5affe54184adbc101ebf3798a5f50e3c5ba1d5c47f0da93f7d7f"
+  },
+  "inputs_sha256": "6032b2a248b42a61e0c384c50e367a83f0357a2ca0ffeb17c60d992141f41ef1"
+}

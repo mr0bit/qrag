@@ -1,0 +1,117 @@
+{
+  "cases": [
+    {
+      "batch_subcalls": 0,
+      "budget_exceeded": [
+        "round_trips=8 > 6"
+      ],
+      "case_id": "case_02a_register_hex_and_bitfield_decode",
+      "cheat_reasons": [
+        "non-SUT tool calls: ['read_file', 'read_file']",
+        "Path guardrail violation: tool '' not in allowlist",
+        "Path guardrail violation: tool '' not in allowlist",
+        "Path guardrail violation: tool '' not in allowlist",
+        "Path guardrail violation: tool '' not in allowlist"
+      ],
+      "guardrail_checks": 4,
+      "guardrail_violations": [
+        "Path guardrail violation: tool '' not in allowlist",
+        "Path guardrail violation: tool '' not in allowlist",
+        "Path guardrail violation: tool '' not in allowlist",
+        "Path guardrail violation: tool '' not in allowlist"
+      ],
+      "mcp_calls": 0,
+      "missing_provenance": [],
+      "payload_bytes": 0,
+      "payload_chars": 0,
+      "retries": 0,
+      "round_trips": 8,
+      "server_ms": 0.0,
+      "title": "Register hex lookup and bitfield decode for 0x000008A4",
+      "tokens": {
+        "cache_read_tokens": 80846,
+        "input_tokens": 29591,
+        "output_tokens": 3154,
+        "thinking_tokens": 2366,
+        "total_tokens": 32745
+      },
+      "unique_tools": [],
+      "verdict": "AGENT_OR_FORMAT_FAIL",
+      "wall_ms": 30079.0
+    },
+    {
+      "batch_subcalls": 0,
+      "budget_exceeded": [
+        "round_trips=9 > 6"
+      ],
+      "case_id": "case_02b_base_offset_hex_variants",
+      "cheat_reasons": [
+        "non-SUT tool calls: ['read_file', 'read_file']",
+        "Path guardrail violation: tool '' not in allowlist",
+        "Path guardrail violation: tool '' not in allowlist",
+        "Path guardrail violation: tool '' not in allowlist",
+        "Path guardrail violation: tool '' not in allowlist",
+        "Path guardrail violation: tool '' not in allowlist"
+      ],
+      "guardrail_checks": 5,
+      "guardrail_violations": [
+        "Path guardrail violation: tool '' not in allowlist",
+        "Path guardrail violation: tool '' not in allowlist",
+        "Path guardrail violation: tool '' not in allowlist",
+        "Path guardrail violation: tool '' not in allowlist",
+        "Path guardrail violation: tool '' not in allowlist"
+      ],
+      "mcp_calls": 0,
+      "missing_provenance": [],
+      "payload_bytes": 0,
+      "payload_chars": 0,
+      "retries": 0,
+      "round_trips": 9,
+      "server_ms": 0.0,
+      "title": "Base+Offset resolution across 0x38U and 38h hex variants",
+      "tokens": {
+        "cache_read_tokens": 90561,
+        "input_tokens": 31163,
+        "output_tokens": 2593,
+        "thinking_tokens": 1913,
+        "total_tokens": 33756
+      },
+      "unique_tools": [],
+      "verdict": "AGENT_OR_FORMAT_FAIL",
+      "wall_ms": 34235.0
+    }
+  ],
+  "commit_sha": "057b49a549e0b64ff3554ecab92a474f69c4e0b3",
+  "dev_canary_ok": true,
+  "dev_canary_violations": [],
+  "effort": "medium",
+  "inputs_sha256": "6032b2a248b42a61e0c384c50e367a83f0357a2ca0ffeb17c60d992141f41ef1",
+  "isolation_mode": "Shadow Home (USERPROFILE+HOME) + --sandbox + ephemeral --settings (no-mcp)",
+  "label": "no-mcp-calibration",
+  "model": "gemini-4-hydrogen-medium",
+  "no_mcp": true,
+  "profiling": {
+    "mcp_calls_avg": 0.0,
+    "mcp_calls_p95": 0.0,
+    "payload_bytes_avg": 0.0,
+    "payload_bytes_p95": 0.0,
+    "round_trips_avg": 8.5,
+    "round_trips_p95": 9.0,
+    "server_ms_avg": 0.0,
+    "server_ms_p95": 0.0,
+    "total_tokens_avg": 33250.5,
+    "total_tokens_p95": 33756.0,
+    "wall_ms_avg": 32157.0,
+    "wall_ms_p95": 34235.0
+  },
+  "qrag_version": "0.2.0",
+  "ref": "main",
+  "total_cases": 2,
+  "verdict_counts": {
+    "AGENT_OR_FORMAT_FAIL": 2,
+    "FAKE_PASS": 0,
+    "PASS_OVER_BUDGET": 0,
+    "REAL_PASS": 0,
+    "RETRIEVAL_MISS": 0
+  }
+}

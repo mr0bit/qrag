@@ -54,6 +54,8 @@ qrag = ["models/**/*", "SKILL_qrag.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 markers = [
     "integration: marks tests that require real embeddings (slow)",
+    "e2e: marks live agent E2E tests (skipped unless QRAG_RUN_E2E=1)",
 ]

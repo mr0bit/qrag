@@ -1,0 +1,59 @@
+suite: pdf_tables
+cases:
+  - id: case_01a_intra_page_tail_row
+    title: "Intra-page 64-row PDF table tail-row recall"
+    dbs: ["kestrel-main"]
+    input_files:
+      - "pdfs/kestrel_x9_long_table.pdf"
+      - "docs_text/kestrel_x9_long_table.source.md"
+    prompt: |
+      Using only the qrag MCP tools, look up signal `KSL_INTRA_062` in the KESTREL_SOC_X9 intra-page pin electrical table.
+      Return the exact JSON matching the schema. Do not guess.
+    schema:
+      type: object
+      properties:
+        found: { type: boolean }
+        signal_id: { type: string }
+        ball: { type: string }
+        io_volt_mv: { type: integer }
+        drive_ma: { type: integer }
+      required: ["found", "signal_id", "ball", "io_volt_mv", "drive_ma"]
+    expected:
+      found: { matcher: exact, value: true }
+      signal_id: { matcher: exact, value: "KSL_INTRA_062" }
+      ball: { matcher: exact, value: "A14" }
+      io_volt_mv: { matcher: exact, value: 1800 }
+      drive_ma: { matcher: exact, value: 12 }
+    provenance_tokens: ["KSL_INTRA_062", "A14", "1800"]
+    budgets:
+      max_mcp_calls: 6
+      max_round_trips: 6
+      max_wall_ms: 90000
+
+  - id: case_01b_cross_page_headerless_and_tail
+    title: "Cross-page 120-row PDF table headerless continuation & tail-row recall"
+    dbs: ["kestrel-main"]
+    input_files:
+      - "pdfs/kestrel_x9_long_table.pdf"
+      - "docs_text/kestrel_x9_long_table.source.md"
+    prompt: |
+      Using only the qrag MCP tools, look up `KSL_PIN_MUX_075` and `KSL_PIN_MUX_120` in the KESTREL_SOC_X9 cross-page pin multiplexer table, plus the external pull resistor value from footnote [1].
+      Return the exact JSON matching the schema. Do not guess.
+    schema:
+      type: object
+      properties:
+        found: { type: boolean }
+        pin_075_alt_func: { type: string }
+        pin_120_domain: { type: string }
+        footnote_resistor: { type: string }
+      required: ["found", "pin_075_alt_func", "pin_120_domain", "footnote_resistor"]
+    expected:
+      found: { matcher: exact, value: true }
+      pin_075_alt_func: { matcher: exact, value: "ALT_4_SPI0" }
+      pin_120_domain: { matcher: exact, value: "VDD_PMU_0V9" }
+      footnote_resistor: { matcher: exact, value: "10k" }
+    provenance_tokens: ["KSL_PIN_MUX_075", "ALT_4_SPI0", "KSL_PIN_MUX_120"]
+    budgets:
+      max_mcp_calls: 8
+      max_round_trips: 8
+      max_wall_ms: 90000
