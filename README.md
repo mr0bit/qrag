@@ -1,6 +1,12 @@
-# qrag
+<p align="center">
+  <img src="assets/qrag-icon.png" alt="qrag logo" width="128" height="128" />
+</p>
 
-Build semantic RAG databases from your code and docs — once per team, instant for every AI agent.
+<h1 align="center">qrag</h1>
+
+<p align="center">
+  Build semantic RAG databases from your code and docs — once per team, instant for every AI agent.
+</p>
 
 **Key idea:** One team member prepares the index once; the whole team downloads pre-built SQLite databases and gets instant semantic + structural code/doc search inside their AI agent (Claude, Gemini CLI).
 

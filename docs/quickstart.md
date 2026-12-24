@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../assets/qrag-icon.png" alt="qrag logo" width="96" height="96" />
+</p>
+
 # qrag Quickstart
 
 This walkthrough covers the full flow: one team member builds the database once; the whole team queries it instantly from Gemini or Claude.
