@@ -60,7 +60,7 @@ When starting a new session, review this file and prefer working on higher-sever
 
 - [ ] **GH#40** `cli.py` — Ctrl+C during `qrag build` dumps worker tracebacks to the terminal and triggers an error log instead of shutting down gracefully. Should suppress pool tracebacks and exit cleanly. [GitHub](https://github.com/inegmdev/qrag/issues/40)
 
-- [ ] **GH#27** `cli.py` — Proportional CPU split: both `ProcessPoolExecutor` pools receive the same `limit_cpu`; dual builds over-subscribe cores → degraded throughput. Fix: split budget by file count ratio. [GitHub](https://github.com/inegmdev/qrag/issues/27)
+- [x] **GH#27** `cli.py` — Proportional CPU split: extracted `_compute_worker_split()` so single-pool builds assign the full budget, dual-pool builds clamp `code_workers` to `[1, total - 1]` guaranteeing `code_workers + doc_workers == total` for all `total >= 2` (and `(1, 1)` for `total == 1` so neither active `ProcessPoolExecutor` receives `0`), and `--limit-cpu` is validated (`>= 1`) and respected as the total cap. Unit + CLI tests in `tests/test_worker_split.py`. [GitHub](https://github.com/inegmdev/qrag/issues/27)
 
 - [ ] **GH#30** `cli.py` — No pre-build visualization of existing DB (size, file count, last-built) or delta preview (N changed, M new); no confirm-before-proceed prompt. [GitHub](https://github.com/inegmdev/qrag/issues/30)
 

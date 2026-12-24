@@ -685,6 +685,39 @@ _KIND_DOC = "doc"
 _KIND_ERROR = "error"
 
 
+def _compute_worker_split(
+    code_files: int,
+    doc_files: int,
+    limit_cpu: int | None = None,
+    *,
+    cpu_count: int | None = None,
+) -> tuple[int, int]:
+    """Split the CPU worker budget proportionally between code and doc pools.
+
+    Single-pool builds assign the full budget ``total`` to the active pool.
+    Dual-pool builds partition ``total`` by file-count ratio so that both pools
+    receive at least 1 worker and ``code_workers + doc_workers == total`` for
+    every ``total >= 2``. When ``total == 1`` and both pools are active, each
+    pool receives 1 worker (the minimum required by ``ProcessPoolExecutor``).
+    """
+    if code_files <= 0 and doc_files <= 0:
+        return 0, 0
+
+    available = cpu_count if cpu_count is not None else (os.cpu_count() or 1)
+    total = max(1, limit_cpu if limit_cpu is not None else available)
+
+    if code_files > 0 and doc_files > 0:
+        if total == 1:
+            return 1, 1
+        code_ratio = code_files / (code_files + doc_files)
+        code_workers = max(1, min(total - 1, round(total * code_ratio)))
+        doc_workers = total - code_workers
+        return code_workers, doc_workers
+    if code_files > 0:
+        return total, 0
+    return 0, total
+
+
 def _run_producer_safely(producer, kind, files, workers, q, errors) -> None:
     """Own completion signaling, including failures outside per-file futures."""
     try:
@@ -1118,6 +1151,13 @@ def build(input_dirs: tuple[Path, ...], output: str, device: str, limit_cpu: int
     _ensure_build_deps()
     from .embedder import default_batch_size, resolve_device
 
+    if limit_cpu is not None and limit_cpu < 1:
+        click.echo(
+            f"Error: --limit-cpu={limit_cpu} must be at least 1.",
+            err=True,
+        )
+        sys.exit(1)
+
     if limit_cpu is not None and limit_cpu > (os.cpu_count() or 1):
         click.echo(
             f"Error: --limit-cpu={limit_cpu} exceeds available cores ({os.cpu_count()}).",
@@ -1356,15 +1396,9 @@ def build(input_dirs: tuple[Path, ...], output: str, device: str, limit_cpu: int
         threads = []
 
         # Proportional CPU split — avoids over-subscribing with 2× cpu_count processes
-        _total_workers = limit_cpu or os.cpu_count() or 1
-        if to_process and to_process_docs:
-            _code_ratio = len(to_process) / (len(to_process) + len(to_process_docs))
-            code_workers = max(1, round(_total_workers * _code_ratio))
-            doc_workers = max(1, _total_workers - code_workers)
-        elif to_process:
-            code_workers, doc_workers = _total_workers, 0
-        else:
-            code_workers, doc_workers = 0, _total_workers
+        code_workers, doc_workers = _compute_worker_split(
+            len(to_process), len(to_process_docs), limit_cpu=limit_cpu,
+        )
 
         if to_process:
             t = threading.Thread(

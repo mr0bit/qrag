@@ -430,12 +430,13 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    TOTAL["total_workers = limit_cpu or cpu_count()"]
+    TOTAL["total = limit_cpu or cpu_count() or 1"]
     TOTAL --> BOTH{"code files\nAND doc files?"}
-    BOTH -->|"yes"| SPLIT["code_workers = max(1, round(total × code_ratio))\ndoc_workers  = max(1, total − code_workers)"]
+    BOTH -->|"yes, total >= 2"| SPLIT["code_workers = max(1, min(total - 1, round(total × code_ratio)))\ndoc_workers  = total − code_workers"]
+    BOTH -->|"yes, total == 1"| SINGLE["code_workers = 1\ndoc_workers  = 1"]
     BOTH -->|"code only"| CONLY["code_workers = total\ndoc_workers  = 0"]
     BOTH -->|"docs only"| DONLY["code_workers = 0\ndoc_workers  = total"]
-    SPLIT & CONLY & DONLY --> PROCS["ProcessPoolExecutor(max_workers=code_workers)\nProcessPoolExecutor(max_workers=doc_workers)"]
+    SPLIT & SINGLE & CONLY & DONLY --> PROCS["ProcessPoolExecutor(max_workers=code_workers)\nProcessPoolExecutor(max_workers=doc_workers)"]
 ```
 
 ### Real-Time Error Queue
