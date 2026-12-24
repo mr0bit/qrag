@@ -121,6 +121,16 @@ uv build
 # or: pip install build && python -m build
 ```
 
+### Building a Standalone Windows Executable (`.exe`)
+
+`qrag.spec` configures PyInstaller to package `qrag` as a standalone executable (`dist/qrag.exe`) with the multi-resolution QRAG icon (`assets/qrag.ico`) embedded:
+
+```bash
+uv run --with pyinstaller pyinstaller --noconfirm qrag.spec
+# or via Taskfile:
+task build-exe
+```
+
 Distribute a database via GitHub Releases:
 
 ```bash

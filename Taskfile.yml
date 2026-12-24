@@ -13,6 +13,10 @@ tasks:
     desc: Run the test suite
     cmd: pytest tests/
 
+  build-exe:
+    desc: Build standalone Windows executable (dist/qrag.exe) with embedded QRAG icon
+    cmd: pyinstaller --noconfirm qrag.spec
+
   run-ai:
     desc: Run claude-exec.py — loops until all issues are implemented
     cmd: python docs/claude-exec.py
