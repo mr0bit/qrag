@@ -239,6 +239,10 @@ def init_code_db(db_path: Path) -> None:
                 sha256     TEXT NOT NULL,
                 PRIMARY KEY (rel_path, input_root)
             );
+            CREATE TABLE IF NOT EXISTS build_meta (
+                key   TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
         """)
         db.commit()
     finally:
@@ -669,6 +673,10 @@ def init_docs_db(db_path: Path) -> None:
                 sha256     TEXT NOT NULL,
                 PRIMARY KEY (rel_path, input_root)
             );
+            CREATE TABLE IF NOT EXISTS build_meta (
+                key   TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
         """)
         db.commit()
     finally:
@@ -681,12 +689,48 @@ def load_manifest(db_path: Path) -> dict[tuple[str, str], tuple[float, str]]:
         return {}
     db = _open(db_path)
     try:
+        if not _has_table(db, "file_manifest"):
+            return {}
         rows = db.execute(
             "SELECT input_root, rel_path, mtime, sha256 FROM file_manifest"
         ).fetchall()
     finally:
         db.close()
     return {(r["input_root"], r["rel_path"]): (r["mtime"], r["sha256"]) for r in rows}
+
+
+def set_build_meta(db_path: Path, key: str, value: str) -> None:
+    """Store a key/value entry in `build_meta` (creating the table if needed)."""
+    db = _open(db_path)
+    try:
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS build_meta ("
+            "key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+        )
+        db.execute(
+            "INSERT OR REPLACE INTO build_meta (key, value) VALUES (?, ?)",
+            (key, value),
+        )
+        db.commit()
+    finally:
+        db.close()
+
+
+def get_build_meta(db_path: Path, key: str) -> str | None:
+    """Return a value from `build_meta`, or None if DB, table, or key is missing."""
+    if not db_path.exists():
+        return None
+    db = _open(db_path)
+    try:
+        if not _has_table(db, "build_meta"):
+            return None
+        row = db.execute(
+            "SELECT value FROM build_meta WHERE key = ?",
+            (key,),
+        ).fetchone()
+        return row["value"] if row is not None else None
+    finally:
+        db.close()
 
 
 def upsert_manifest_row(

@@ -13,7 +13,7 @@ import traceback
 from collections import deque
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator
 
@@ -1119,6 +1119,220 @@ def _write_build_report(
     return report_path
 
 
+@dataclass
+class _DbSnapshotRow:
+    name: str
+    size_bytes: int
+    files_indexed: int
+    last_built: str
+
+
+@dataclass
+class _KindDelta:
+    unchanged: int = 0
+    changed: int = 0
+    new: int = 0
+    deleted: int = 0
+    to_process: dict[tuple[str, str], Path] = field(default_factory=dict)
+    deleted_keys: list[tuple[str, str]] = field(default_factory=list)
+    changed_keys: list[tuple[str, str]] = field(default_factory=list)
+    mtime_only_updates: list[tuple[str, str, float, str]] = field(default_factory=list)
+    dropped_roots: list[tuple[str, int]] = field(default_factory=list)
+
+    @property
+    def files_to_process(self) -> int:
+        return self.changed + self.new
+
+    @property
+    def has_changes(self) -> bool:
+        return bool(self.changed or self.new or self.deleted)
+
+
+def _format_db_dir(out_dir: Path) -> str:
+    """Format out_dir with leading '~/' when inside the user's home directory."""
+    try:
+        rel = out_dir.resolve().relative_to(Path.home().resolve())
+        return f"~/{rel.as_posix()}/"
+    except ValueError:
+        return f"{out_dir}{os.sep}"
+
+
+def _format_last_built(db_path: Path) -> str:
+    """Return UTC last-built timestamp from build_meta, falling back to file mtime."""
+    from .database import get_build_meta
+
+    raw = get_build_meta(db_path, "last_built_at")
+    if raw:
+        try:
+            dt = datetime.datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            return dt.astimezone(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        except ValueError:
+            return raw
+    mtime = db_path.stat().st_mtime
+    return datetime.datetime.fromtimestamp(mtime, tz=datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+
+def _gather_db_snapshot(out_dir: Path) -> list[_DbSnapshotRow]:
+    """Read-only snapshot of existing code.db / docs.db under out_dir."""
+    from .database import load_manifest
+
+    rows: list[_DbSnapshotRow] = []
+    for db_name in ("code.db", "docs.db"):
+        p = out_dir / db_name
+        if p.exists():
+            rows.append(_DbSnapshotRow(
+                name=db_name,
+                size_bytes=p.stat().st_size,
+                files_indexed=len(load_manifest(p)),
+                last_built=_format_last_built(p),
+            ))
+    return rows
+
+
+def _render_existing_db_snapshot(out_dir: Path, rows: list[_DbSnapshotRow]) -> None:
+    """Render Step 1 of pre-build visualization: existing database snapshot."""
+    if not rows:
+        return
+    from .explore import human_size
+
+    click.echo(f"\nExisting database: {_format_db_dir(out_dir)}")
+    try:
+        from rich.box import SQUARE
+        from rich.console import Console
+        from rich.table import Table
+
+        table = Table(box=SQUARE, show_header=True)
+        table.add_column("Database", no_wrap=True)
+        table.add_column("Size", justify="right", no_wrap=True)
+        table.add_column("Files indexed", justify="right", no_wrap=True)
+        table.add_column("Last built", no_wrap=True)
+        for r in rows:
+            table.add_row(r.name, human_size(r.size_bytes), f"{r.files_indexed:,}", r.last_built)
+        Console(highlight=False).print(table)
+    except ImportError:
+        headers = ("Database", "Size", "Files indexed", "Last built")
+        formatted = [
+            (r.name, human_size(r.size_bytes), f"{r.files_indexed:,}", r.last_built)
+            for r in rows
+        ]
+        widths = [
+            max(len(headers[i]), *(len(row[i]) for row in formatted))
+            for i in range(4)
+        ]
+        top = "┌" + "┬".join("─" * (w + 2) for w in widths) + "┐"
+        mid = "├" + "┼".join("─" * (w + 2) for w in widths) + "┤"
+        bot = "└" + "┴".join("─" * (w + 2) for w in widths) + "┘"
+        click.echo(top)
+        click.echo("│ " + " │ ".join(headers[i].ljust(widths[i]) for i in range(4)) + " │")
+        click.echo(mid)
+        for row in formatted:
+            click.echo(
+                f"│ {row[0].ljust(widths[0])} │ {row[1].rjust(widths[1])} "
+                f"│ {row[2].rjust(widths[2])} │ {row[3].ljust(widths[3])} │"
+            )
+        click.echo(bot)
+
+
+def _compute_kind_delta(
+    files_by_dir: dict[Path, list[Path]],
+    db_path: Path,
+    *,
+    force: bool,
+) -> _KindDelta:
+    """Pure read-only delta analysis comparing input files against an existing DB manifest."""
+    from .database import load_manifest
+
+    delta = _KindDelta()
+    walk: dict[tuple[str, str], float] = {}
+    for d, files in files_by_dir.items():
+        root = str(d.resolve())
+        for f in files:
+            walk[(root, str(f.relative_to(d)))] = f.stat().st_mtime
+
+    manifest = {} if force else load_manifest(db_path)
+
+    if manifest and not force:
+        stored_roots = {r for (r, _) in manifest}
+        current_roots = {str(d.resolve()) for d in files_by_dir}
+        for dr in sorted(stored_roots - current_roots):
+            n_drop = sum(1 for (r, _) in manifest if r == dr)
+            delta.dropped_roots.append((dr, n_drop))
+
+    deleted_set = set(manifest) - set(walk)
+    delta.deleted = len(deleted_set)
+    delta.deleted_keys = sorted(deleted_set)
+
+    new_set = set(walk) - set(manifest)
+    delta.new = len(new_set)
+    for (root, rel) in new_set:
+        delta.to_process[(root, rel)] = Path(root) / rel
+
+    for (root, rel) in set(walk) & set(manifest):
+        curr_mtime = walk[(root, rel)]
+        stored_mtime, stored_sha = manifest[(root, rel)]
+        if curr_mtime == stored_mtime:
+            delta.unchanged += 1
+        else:
+            abs_p = Path(root) / rel
+            if _sha256(abs_p) != stored_sha:
+                delta.changed += 1
+                delta.changed_keys.append((root, rel))
+                delta.to_process[(root, rel)] = abs_p
+            else:
+                delta.unchanged += 1
+                delta.mtime_only_updates.append((rel, root, curr_mtime, stored_sha))
+
+    return delta
+
+
+def _unchanged_only_delta(db_path: Path) -> _KindDelta:
+    """Delta for a DB kind with no input files in the current invocation."""
+    from .database import load_manifest
+
+    return _KindDelta(unchanged=len(load_manifest(db_path)) if db_path.exists() else 0)
+
+
+def _render_delta_preview(code_delta: _KindDelta, docs_delta: _KindDelta) -> None:
+    """Render Step 2 of pre-build visualization: delta preview."""
+    rows = [("Code", code_delta), ("Docs", docs_delta)]
+    w_unch = max(len(f"{d.unchanged:,}") for _, d in rows)
+    w_chg = max(len(f"{d.changed:,}") for _, d in rows)
+    w_new = max(len(f"{d.new:,}") for _, d in rows)
+    w_del = max(len(f"{d.deleted:,}") for _, d in rows)
+
+    click.echo("\nDelta analysis:")
+    for label, d in rows:
+        click.echo(
+            f"  {label}:  "
+            f"{d.unchanged:>{w_unch},} unchanged  •  "
+            f"{d.changed:>{w_chg},} changed  •  "
+            f"{d.new:>{w_new},} new  •  "
+            f"{d.deleted:>{w_del},} deleted"
+        )
+    total_to_process = code_delta.files_to_process + docs_delta.files_to_process
+    noun = "file" if total_to_process == 1 else "files"
+    click.echo(f"  → {total_to_process:,} {noun} to process")
+
+
+def _confirm_build(yes_flag: bool) -> None:
+    """Step 3 of pre-build visualization: require explicit confirmation unless --yes."""
+    if yes_flag:
+        return
+    try:
+        confirmed = click.confirm("Proceed with build?", default=False)
+    except click.Abort:
+        if not sys.stdin.isatty():
+            click.echo(
+                "Error: build confirmation requires --yes in non-interactive mode.",
+                err=True,
+            )
+            sys.exit(1)
+        raise
+    if not confirmed:
+        click.echo("Aborted.")
+        sys.exit(0)
+
+
 @cli.command()
 @click.option("-i", "--input", "input_dirs", multiple=True, required=True,
               type=click.Path(exists=True, file_okay=False, path_type=Path),
@@ -1134,10 +1348,12 @@ def _write_build_report(
 @click.option("--force", is_flag=True,
               help="Force full rebuild, ignoring incremental state")
 @click.option("--yes", "-y", "yes_flag", is_flag=True,
-              help="Skip confirmation prompt when --force would delete existing databases")
+              help="Skip confirmation prompt before building")
+@click.option("--no-preview", "no_preview", is_flag=True,
+              help="Skip existing database snapshot and delta preview")
 @click.option("--no-resume", "no_resume", is_flag=True,
               help="Ignore any interrupted build state and start fresh")
-def build(input_dirs: tuple[Path, ...], output: str, device: str, limit_cpu: int | None, batch_size: int | None, force: bool, yes_flag: bool, no_resume: bool):
+def build(input_dirs: tuple[Path, ...], output: str, device: str, limit_cpu: int | None, batch_size: int | None, force: bool, yes_flag: bool, no_preview: bool, no_resume: bool):
     """Parse, embed, and store code and/or docs into a named database.
 
     Each -i directory is scanned automatically: source files and build system
@@ -1179,7 +1395,6 @@ def build(input_dirs: tuple[Path, ...], output: str, device: str, limit_cpu: int
     click.echo(f"[build] device={resolved_device}  batch-size={batch_size}  precision={precision}")
 
     out_dir = CACHE_DIR / output
-    out_dir.mkdir(parents=True, exist_ok=True)
 
     # ── GH#31: detect interrupted build ───────────────────────────────────
     if not force and (out_dir / _BUILD_STATE_FILE).exists():
@@ -1212,10 +1427,6 @@ def build(input_dirs: tuple[Path, ...], output: str, device: str, limit_cpu: int
                 click.echo("[build] Discarding interrupted state, starting fresh.")
                 _clear_build_state(out_dir)
 
-    # ── GH#29: clear interrupted state on --force ─────────────────────────
-    if force:
-        _clear_build_state(out_dir)
-
     # Group files by their input directory (needed for manifest rel_path computation)
     code_by_dir: dict[Path, list[Path]] = {}
     doc_by_dir: dict[Path, list[Path]] = {}
@@ -1242,7 +1453,24 @@ def build(input_dirs: tuple[Path, ...], output: str, device: str, limit_cpu: int
 
     _logger.info("build: %d code file(s), %d doc file(s)", len(all_code_files), len(all_doc_files))
 
-    # ── GH#29: warn and confirm before --force deletes existing databases ───
+    # ── GH#30: read-only snapshot + delta analysis before any mutations ───
+    snapshot_rows = _gather_db_snapshot(out_dir)
+    code_delta = (
+        _compute_kind_delta(code_by_dir, out_dir / "code.db", force=force)
+        if all_code_files
+        else _unchanged_only_delta(out_dir / "code.db")
+    )
+    docs_delta = (
+        _compute_kind_delta(doc_by_dir, out_dir / "docs.db", force=force)
+        if all_doc_files
+        else _unchanged_only_delta(out_dir / "docs.db")
+    )
+
+    if not no_preview:
+        _render_existing_db_snapshot(out_dir, snapshot_rows)
+        _render_delta_preview(code_delta, docs_delta)
+
+    # ── GH#29: warn before --force deletes existing databases ─────────────
     if force:
         _dbs_to_delete: list[Path] = []
         if all_code_files and (out_dir / "code.db").exists():
@@ -1254,19 +1482,18 @@ def build(input_dirs: tuple[Path, ...], output: str, device: str, limit_cpu: int
             click.echo("Warning: --force will permanently delete:")
             for _p in _dbs_to_delete:
                 _size_mb = _p.stat().st_size / 1_048_576
-                _mtime = datetime.datetime.fromtimestamp(_p.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
+                _mtime = _format_last_built(_p)
                 _nfiles = len(_load_manifest_for_warn(_p))
                 click.echo(f"  {_p}  ({_size_mb:.1f} MB, {_nfiles} files indexed, last built {_mtime})")
-            if not yes_flag:
-                if not sys.stdin.isatty():
-                    click.echo(
-                        "Error: --force with existing database(s) requires --yes in non-interactive mode.",
-                        err=True,
-                    )
-                    sys.exit(1)
-                if not click.confirm("Delete these databases and rebuild from scratch?", default=False):
-                    click.echo("Aborted.")
-                    sys.exit(0)
+
+    # ── GH#30: always confirm before proceeding unless --yes ──────────────
+    _confirm_build(yes_flag)
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # ── GH#29: clear interrupted state on --force ─────────────────────────
+    if force:
+        _clear_build_state(out_dir)
 
     db_path: Path | None = None
     ddb_path: Path | None = None
@@ -1275,11 +1502,11 @@ def build(input_dirs: tuple[Path, ...], output: str, device: str, limit_cpu: int
     code_changed = False
     docs_changed = False
 
-    # ── Code delta computation ─────────────────────────────────────────────
+    # ── Apply code delta mutations ─────────────────────────────────────────
     if all_code_files:
         from .database import (
             delete_chunks_for_file, init_code_db,
-            load_manifest, upsert_manifest_row, delete_manifest_row,
+            upsert_manifest_rows_batch, delete_manifest_row,
         )
 
         db_path = out_dir / "code.db"
@@ -1287,51 +1514,28 @@ def build(input_dirs: tuple[Path, ...], output: str, device: str, limit_cpu: int
             db_path.unlink()
         init_code_db(db_path)
 
-        walk: dict[tuple[str, str], float] = {}
-        for d, files in code_by_dir.items():
-            root = str(d.resolve())
-            for f in files:
-                walk[(root, str(f.relative_to(d)))] = f.stat().st_mtime
-
-        manifest = load_manifest(db_path)
-
         # GH#32: dropped roots — warn and clean up their chunks
-        if manifest and not force:
-            stored_roots = {r for (r, _) in manifest}
-            current_roots = {root for d, files in code_by_dir.items() for root in [str(d.resolve())]}
-            dropped_roots = stored_roots - current_roots
-            if dropped_roots:
-                for dr in sorted(dropped_roots):
-                    n_drop = sum(1 for (r, _) in manifest if r == dr)
-                    click.echo(f"[build] Removing {n_drop} file(s) from dropped root: {dr}")
+        for dr, n_drop in code_delta.dropped_roots:
+            click.echo(f"[build] Removing {n_drop} file(s) from dropped root: {dr}")
 
-        for (root, rel) in set(manifest) - set(walk):
+        for (root, rel) in code_delta.deleted_keys:
             delete_chunks_for_file(db_path, str(Path(root) / rel))
             delete_manifest_row(db_path, rel, root)
-            code_changed = True
 
-        for (root, rel) in set(walk) - set(manifest):
-            to_process[(root, rel)] = Path(root) / rel
+        for (root, rel) in code_delta.changed_keys:
+            delete_chunks_for_file(db_path, str(Path(root) / rel))
 
-        for (root, rel) in set(walk) & set(manifest):
-            curr_mtime = walk[(root, rel)]
-            stored_mtime, stored_sha = manifest[(root, rel)]
-            if curr_mtime != stored_mtime:
-                abs_p = Path(root) / rel
-                if _sha256(abs_p) != stored_sha:
-                    delete_chunks_for_file(db_path, str(abs_p))
-                    to_process[(root, rel)] = abs_p
-                else:
-                    upsert_manifest_row(db_path, rel, root, curr_mtime, stored_sha)
+        if code_delta.mtime_only_updates:
+            upsert_manifest_rows_batch(db_path, code_delta.mtime_only_updates)
 
-        if to_process:
-            code_changed = True
+        to_process = code_delta.to_process
+        code_changed = code_delta.has_changes
 
-    # ── Docs delta computation ─────────────────────────────────────────────
+    # ── Apply docs delta mutations ─────────────────────────────────────────
     if all_doc_files:
         from .database import (
             delete_sections_for_source, init_docs_db,
-            load_manifest, upsert_manifest_row, delete_manifest_row,
+            upsert_manifest_rows_batch, delete_manifest_row,
         )
 
         ddb_path = out_dir / "docs.db"
@@ -1339,45 +1543,22 @@ def build(input_dirs: tuple[Path, ...], output: str, device: str, limit_cpu: int
             ddb_path.unlink()
         init_docs_db(ddb_path)
 
-        walk_docs: dict[tuple[str, str], float] = {}
-        for d, files in doc_by_dir.items():
-            root = str(d.resolve())
-            for f in files:
-                walk_docs[(root, str(f.relative_to(d)))] = f.stat().st_mtime
-
-        manifest_docs = load_manifest(ddb_path)
-
         # GH#32: dropped roots — warn and clean up their sections
-        if manifest_docs and not force:
-            stored_roots = {r for (r, _) in manifest_docs}
-            current_roots = {root for d, files in doc_by_dir.items() for root in [str(d.resolve())]}
-            dropped_roots = stored_roots - current_roots
-            if dropped_roots:
-                for dr in sorted(dropped_roots):
-                    n_drop = sum(1 for (r, _) in manifest_docs if r == dr)
-                    click.echo(f"[build] Removing {n_drop} doc file(s) from dropped root: {dr}")
+        for dr, n_drop in docs_delta.dropped_roots:
+            click.echo(f"[build] Removing {n_drop} doc file(s) from dropped root: {dr}")
 
-        for (root, rel) in set(manifest_docs) - set(walk_docs):
+        for (root, rel) in docs_delta.deleted_keys:
             delete_sections_for_source(ddb_path, str(Path(root) / rel))
             delete_manifest_row(ddb_path, rel, root)
-            docs_changed = True
 
-        for (root, rel) in set(walk_docs) - set(manifest_docs):
-            to_process_docs[(root, rel)] = Path(root) / rel
+        for (root, rel) in docs_delta.changed_keys:
+            delete_sections_for_source(ddb_path, str(Path(root) / rel))
 
-        for (root, rel) in set(walk_docs) & set(manifest_docs):
-            curr_mtime = walk_docs[(root, rel)]
-            stored_mtime, stored_sha = manifest_docs[(root, rel)]
-            if curr_mtime != stored_mtime:
-                abs_p = Path(root) / rel
-                if _sha256(abs_p) != stored_sha:
-                    delete_sections_for_source(ddb_path, str(abs_p))
-                    to_process_docs[(root, rel)] = abs_p
-                else:
-                    upsert_manifest_row(ddb_path, rel, root, curr_mtime, stored_sha)
+        if docs_delta.mtime_only_updates:
+            upsert_manifest_rows_batch(ddb_path, docs_delta.mtime_only_updates)
 
-        if to_process_docs:
-            docs_changed = True
+        to_process_docs = docs_delta.to_process
+        docs_changed = docs_delta.has_changes
 
     # ── GH#31: write state file so an interruption can be detected next run ─
     _files_remaining = len(to_process) + len(to_process_docs)
@@ -1481,6 +1662,14 @@ def build(input_dirs: tuple[Path, ...], output: str, device: str, limit_cpu: int
         click.echo("[build] nothing changed (code)")
     if not docs_changed:
         click.echo("[build] nothing changed (docs)")
+
+    # Record last successful build timestamp in build_meta (GH#30)
+    from .database import get_build_meta, set_build_meta
+    _built_ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if db_path and db_path.exists() and (code_changed or get_build_meta(db_path, "last_built_at") is None):
+        set_build_meta(db_path, "last_built_at", _built_ts)
+    if ddb_path and ddb_path.exists() and (docs_changed or get_build_meta(ddb_path, "last_built_at") is None):
+        set_build_meta(ddb_path, "last_built_at", _built_ts)
 
     version_cfg = {"embedding_model": "all-MiniLM-L6-v2"}
     with open(out_dir / "config.json", "w") as f:

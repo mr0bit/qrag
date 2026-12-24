@@ -32,7 +32,7 @@ def test_build_outcome(isolated_qrag, tmp_path, monkeypatch, kind, verbose, fail
                 queue.put((kind, [], 0.0, root, rel))
 
     monkeypatch.setattr(commands, "_run_code_producer" if kind == "code" else "_run_doc_producer", producer)
-    args = (["--verbose"] if verbose else []) + ["build", "-i", str(source), "-o", "test"]
+    args = (["--verbose"] if verbose else []) + ["build", "-i", str(source), "-o", "test", "--yes"]
     result = CliRunner().invoke(commands.cli, args)
     out_dir = isolated_qrag / "test"
     assert result.exit_code == (1 if fails else 0), result.output
@@ -97,7 +97,7 @@ def test_producer_pool_crash_exits_and_preserves_progress(
 
     monkeypatch.setattr(commands, "ProcessPoolExecutor", BrokenPool)
     result = CliRunner().invoke(commands.cli, [
-        "--verbose", "build", "-i", str(source), "-o", "crash",
+        "--verbose", "build", "-i", str(source), "-o", "crash", "--yes",
     ])
     assert result.exit_code == 1, result.output
     assert f"pool {stage} failed" in result.output
