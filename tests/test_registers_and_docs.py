@@ -232,7 +232,7 @@ def test_e2e_build_and_decode_register_in_under_3_calls(isolated_qrag, tmp_path,
     doc.close()
 
     runner = CliRunner()
-    res = runner.invoke(cli, ["build", "-i", str(src_dir), "-o", "j721s2"])
+    res = runner.invoke(cli, ["build", "-i", str(src_dir), "-o", "j721s2", "--yes"])
     assert res.exit_code == 0, res.output
 
     # 1 MCP call: lookup_register with address + raw value

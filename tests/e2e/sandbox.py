@@ -178,7 +178,7 @@ class SandboxEnv:
         return env
 
     def build_db(self, version: str, code_dir: Path | None = None, docs_dir: Path | None = None) -> subprocess.CompletedProcess[str]:
-        cmd = [str(self.qrag_exe), "build", "-o", version]
+        cmd = [str(self.qrag_exe), "build", "-o", version, "--yes"]
         if code_dir is not None:
             cmd.extend(["-i", str(code_dir)])
         if docs_dir is not None:

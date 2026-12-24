@@ -62,7 +62,7 @@ When starting a new session, review this file and prefer working on higher-sever
 
 - [ ] **GH#27** `cli.py` — Proportional CPU split: both `ProcessPoolExecutor` pools receive the same `limit_cpu`; dual builds over-subscribe cores → degraded throughput. Fix: split budget by file count ratio. [GitHub](https://github.com/inegmdev/qrag/issues/27)
 
-- [ ] **GH#30** `cli.py` — No pre-build visualization of existing DB (size, file count, last-built) or delta preview (N changed, M new); no confirm-before-proceed prompt. [GitHub](https://github.com/inegmdev/qrag/issues/30)
+- [x] **GH#30** `cli.py`, `database.py` — Added pre-build visualization: existing DB snapshot table (size, indexed files from `file_manifest`, UTC last-built from `build_meta` with mtime fallback), read-only delta analysis (unchanged/changed/new/deleted for Code and Docs + total files to process), mandatory `Proceed with build? [y/N]:` confirmation (`--yes`/`-y` bypasses), and `--no-preview` to skip snapshot + delta display. [GitHub](https://github.com/inegmdev/qrag/issues/30)
 
 - [x] **GH#31** `cli.py` — No resume-last-build: interrupted builds lose session state (input paths, device, progress); next run starts from scratch with no prompt to resume. Fixed in `feat/gh31-gh32-build-resume`: writes `<out-dir>/.qrag-build-state.json` after delta computation; detects it on next run with file count + %, shows resume prompt; `--no-resume` skips; non-TTY auto-resumes; state cleared on success and `--force`. [GitHub](https://github.com/inegmdev/qrag/issues/31)
 

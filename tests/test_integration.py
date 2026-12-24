@@ -35,7 +35,7 @@ def test_build_and_search_code(qrag_env):
     """build → search-code: enable_ecc ranks first for an ECC query."""
     runner = CliRunner()
 
-    result = runner.invoke(cli, ["build", "-i", str(FIXTURES), "-o", "test"])
+    result = runner.invoke(cli, ["build", "-i", str(FIXTURES), "-o", "test", "--yes"])
     assert result.exit_code == 0, result.output
 
     result = runner.invoke(cli, ["search", "code", "enable error correction on SRAM"])
@@ -48,7 +48,7 @@ def test_build_and_search_docs(qrag_env):
     """build → search-docs: at least one result returned for an ECC query."""
     runner = CliRunner()
 
-    result = runner.invoke(cli, ["build", "-i", str(FIXTURES), "-o", "test"])
+    result = runner.invoke(cli, ["build", "-i", str(FIXTURES), "-o", "test", "--yes"])
     assert result.exit_code == 0, result.output
 
     result = runner.invoke(cli, ["search", "docs", "ECC SRAM configuration"])
@@ -59,7 +59,7 @@ def test_build_and_search_docs(qrag_env):
 @pytest.mark.integration
 def test_build_sets_active_version(qrag_env):
     runner = CliRunner()
-    result = runner.invoke(cli, ["build", "-i", str(FIXTURES), "-o", "my-db"])
+    result = runner.invoke(cli, ["build", "-i", str(FIXTURES), "-o", "my-db", "--yes"])
     assert result.exit_code == 0, result.output
 
     result = runner.invoke(cli, ["ai", "active"])
@@ -87,10 +87,10 @@ def test_build_incremental_nothing_changed(qrag_env, tmp_path):
     shutil.copytree(FIXTURES, src)
 
     runner = CliRunner()
-    result = runner.invoke(cli, ["build", "-i", str(src), "-o", "test"])
+    result = runner.invoke(cli, ["build", "-i", str(src), "-o", "test", "--yes"])
     assert result.exit_code == 0, result.output
 
-    result2 = runner.invoke(cli, ["build", "-i", str(src), "-o", "test"])
+    result2 = runner.invoke(cli, ["build", "-i", str(src), "-o", "test", "--yes"])
     assert result2.exit_code == 0, result2.output
     assert "nothing changed" in result2.output
 
@@ -102,9 +102,9 @@ def test_build_force_rebuilds_everything(qrag_env, tmp_path):
     shutil.copytree(FIXTURES, src)
 
     runner = CliRunner()
-    runner.invoke(cli, ["build", "-i", str(src), "-o", "test"])
+    runner.invoke(cli, ["build", "-i", str(src), "-o", "test", "--yes"])
 
-    result = runner.invoke(cli, ["build", "-i", str(src), "-o", "test", "--force"])
+    result = runner.invoke(cli, ["build", "-i", str(src), "-o", "test", "--force", "--yes"])
     assert result.exit_code == 0, result.output
     assert "nothing changed" not in result.output
 
