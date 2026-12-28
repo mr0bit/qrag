@@ -6,6 +6,7 @@ import logging as _logging
 import os
 import platform
 import queue
+import signal
 import sys
 import threading
 import time
@@ -733,13 +734,37 @@ def _run_producer_safely(producer, kind, files, workers, q, errors) -> None:
         q.put(None)
 
 
+def _worker_init() -> None:
+    """Ignore SIGINT in pool workers so Ctrl+C is handled solely by the parent."""
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+
+
+@contextmanager
+def _suppress_thread_keyboard_interrupt() -> Iterator[None]:
+    """Silence KeyboardInterrupt tracebacks from producer threads on stderr."""
+    prev_hook = threading.excepthook
+
+    def _hook(args: threading.ExceptHookArgs) -> None:
+        if args.exc_type is KeyboardInterrupt or isinstance(args.exc_value, KeyboardInterrupt):
+            return
+        prev_hook(args)
+
+    threading.excepthook = _hook
+    try:
+        yield
+    finally:
+        threading.excepthook = prev_hook
+
+
 def _run_code_producer(
     to_process: dict,
     workers: int | None,
     q: queue.Queue,
     errors: list,
 ) -> None:
-    with ProcessPoolExecutor(max_workers=workers) as executor:
+    executor = ProcessPoolExecutor(max_workers=workers, initializer=_worker_init)
+    try:
+        executor.__enter__()
         futures = {
             executor.submit(_timed_chunk_code_file, abs_p): (root, rel)
             for (root, rel), abs_p in to_process.items()
@@ -749,9 +774,20 @@ def _run_code_producer(
             try:
                 chunks, elapsed = future.result()
                 q.put((_KIND_CODE, chunks, elapsed, root, rel))
+            except KeyboardInterrupt:
+                executor.shutdown(wait=False, cancel_futures=True)
+                return
             except Exception as e:
                 errors.append((str(Path(root) / rel), str(e)))
                 q.put((_KIND_ERROR, str(e), 0.0, root, rel))
+    except KeyboardInterrupt:
+        executor.shutdown(wait=False, cancel_futures=True)
+        return
+    except BaseException as exc:
+        if not executor.__exit__(type(exc), exc, exc.__traceback__):
+            raise
+    else:
+        executor.__exit__(None, None, None)
 
 
 def _run_doc_producer(
@@ -760,7 +796,9 @@ def _run_doc_producer(
     q: queue.Queue,
     errors: list,
 ) -> None:
-    with ProcessPoolExecutor(max_workers=workers) as executor:
+    executor = ProcessPoolExecutor(max_workers=workers, initializer=_worker_init)
+    try:
+        executor.__enter__()
         futures = {
             executor.submit(_timed_parse_doc_file, abs_p): (root, rel)
             for (root, rel), abs_p in to_process_docs.items()
@@ -770,9 +808,20 @@ def _run_doc_producer(
             try:
                 sections, elapsed = future.result()
                 q.put((_KIND_DOC, sections, elapsed, root, rel))
+            except KeyboardInterrupt:
+                executor.shutdown(wait=False, cancel_futures=True)
+                return
             except Exception as e:
                 errors.append((str(Path(root) / rel), str(e)))
                 q.put((_KIND_ERROR, str(e), 0.0, root, rel))
+    except KeyboardInterrupt:
+        executor.shutdown(wait=False, cancel_futures=True)
+        return
+    except BaseException as exc:
+        if not executor.__exit__(type(exc), exc, exc.__traceback__):
+            raise
+    else:
+        executor.__exit__(None, None, None)
 
 
 def _flush_code_batch(
@@ -1599,29 +1648,30 @@ def build(input_dirs: tuple[Path, ...], output: str, device: str, limit_cpu: int
             t.start()
             threads.append(t)
 
-        if not _verbose:
-            from .tui import BuildLayout
-            with BuildLayout(total_files, out_dir, code_workers, doc_workers) as layout:
+        with _suppress_thread_keyboard_interrupt():
+            if not _verbose:
+                from .tui import BuildLayout
+                with BuildLayout(total_files, out_dir, code_workers, doc_workers) as layout:
+                    code_stored, docs_stored, successful_code, successful_docs, file_records = _consume_and_embed(
+                        q, num_producers, db_path, ddb_path, resolved_device, precision, batch_size,
+                        layout=layout, to_process=to_process, to_process_docs=to_process_docs,
+                        total_files=total_files,
+                    )
+                    for t in threads:
+                        t.join()
+            else:
+                click.echo(
+                    f"[build] parsing {len(to_process)} code file(s) + "
+                    f"{len(to_process_docs)} doc file(s) concurrently "
+                    f"(code_workers={code_workers}, doc_workers={doc_workers})..."
+                )
                 code_stored, docs_stored, successful_code, successful_docs, file_records = _consume_and_embed(
                     q, num_producers, db_path, ddb_path, resolved_device, precision, batch_size,
-                    layout=layout, to_process=to_process, to_process_docs=to_process_docs,
+                    layout=None, to_process=to_process, to_process_docs=to_process_docs,
                     total_files=total_files,
                 )
                 for t in threads:
                     t.join()
-        else:
-            click.echo(
-                f"[build] parsing {len(to_process)} code file(s) + "
-                f"{len(to_process_docs)} doc file(s) concurrently "
-                f"(code_workers={code_workers}, doc_workers={doc_workers})..."
-            )
-            code_stored, docs_stored, successful_code, successful_docs, file_records = _consume_and_embed(
-                q, num_producers, db_path, ddb_path, resolved_device, precision, batch_size,
-                layout=None, to_process=to_process, to_process_docs=to_process_docs,
-                total_files=total_files,
-            )
-            for t in threads:
-                t.join()
 
         for path, msg in producer_errors:
             click.echo(f"  Warning: {path}: {msg}", err=True)
@@ -2631,7 +2681,6 @@ def main() -> None:
     except (click.exceptions.Abort, KeyboardInterrupt):
         click.echo("\nInterrupted.", err=True)
         _exit_code = 130
-        _save_log = True
     except SystemExit as e:
         _exit_code = e.code if e.code is not None else 0
         if _exit_code not in (None, 0):
