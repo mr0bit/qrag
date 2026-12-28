@@ -54,6 +54,21 @@ _logger.setLevel(_logging.DEBUG)
 _verbose = False
 
 
+class UserError(click.ClickException):
+    """Expected user-facing error (missing version, no remote, bad args, etc.).
+
+    Exits with code 1 and prints a clean error message without saving an error
+    log or displaying the crash / 'report this issue' banner.
+    """
+
+
+class _CleanExit(click.exceptions.Exit):
+    """Non-zero exit after the command already printed its own output.
+
+    Skips the error log and crash banner in main().
+    """
+
+
 @contextmanager
 def _spinner(msg: str) -> Iterator[None]:
     """Show a Rich spinner if Rich is installed; no-op otherwise."""
@@ -180,8 +195,7 @@ def info():
     cfg = load_global()
     versions = cfg.get("active_versions", [])
     if not versions:
-        click.echo("No active versions set. Run 'qrag ai active <version>' first.")
-        sys.exit(1)
+        raise UserError("No active versions set. Run 'qrag ai active <version>' first.")
     for av in versions:
         version_cfg_path = CACHE_DIR / av / "config.json"
         click.echo(f"=== {av} ===")
@@ -223,9 +237,12 @@ def ai_active(versions: tuple[str, ...]):
     else:
         missing = [v for v in versions if not (CACHE_DIR / v).exists()]
         if missing:
-            for v in missing:
-                click.echo(f"Error: version '{v}' not found in {CACHE_DIR}. Download it first.", err=True)
-            sys.exit(1)
+            raise UserError(
+                "\n".join(
+                    f"version '{v}' not found in {CACHE_DIR}. Download it first."
+                    for v in missing
+                )
+            )
         cfg["active_versions"] = list(versions)
         save_global(cfg)
         click.echo(f"Active versions set to: {', '.join(versions)}")
@@ -242,12 +259,10 @@ def ai_setup(agent: str | None, global_install: bool, mcp_only: bool, skills_onl
     Use --mcp-only or --skills-only to install just one component of the AI harness.
     """
     if mcp_only and skills_only:
-        click.echo("Error: --mcp-only and --skills-only are mutually exclusive.", err=True)
-        sys.exit(1)
+        raise UserError("--mcp-only and --skills-only are mutually exclusive.")
 
     if not global_install and not agent:
-        click.echo("Error: --ai=gemini|claude|antigravity is required (or use --global)", err=True)
-        sys.exit(1)
+        raise UserError("--ai=gemini|claude|antigravity is required (or use --global)")
 
     # Install MCP server (unless --skills-only)
     if not skills_only:
@@ -272,8 +287,7 @@ def _mcp_install(ai: str):
 
     mcp_cmd = shutil.which("qrag-mcp-server")
     if not mcp_cmd:
-        click.echo("Error: qrag-mcp-server not found in PATH", err=True)
-        sys.exit(1)
+        raise UserError("qrag-mcp-server not found in PATH")
 
     if ai == "gemini":
         try:
@@ -286,13 +300,13 @@ def _mcp_install(ai: str):
                 click.echo("✓ Gemini MCP server 'qrag' registered")
                 click.echo("  Run `gemini mcp list` to verify installation")
             else:
-                click.echo("Error: Failed to register MCP server with Gemini", err=True)
-                click.echo(f"  {result.stderr}", err=True)
-                sys.exit(1)
+                detail = f"\n  {result.stderr}" if result.stderr else ""
+                raise UserError(f"Failed to register MCP server with Gemini{detail}")
         except FileNotFoundError:
-            click.echo("Error: Gemini CLI not found in PATH", err=True)
-            click.echo("  Make sure Gemini CLI is installed and in your PATH", err=True)
-            sys.exit(1)
+            raise UserError(
+                "Gemini CLI not found in PATH\n"
+                "  Make sure Gemini CLI is installed and in your PATH"
+            )
 
     elif ai == "claude":
         try:
@@ -305,13 +319,13 @@ def _mcp_install(ai: str):
                 click.echo("✓ Claude MCP server 'qrag' registered")
                 click.echo("  Run `claude mcp list` to verify installation")
             else:
-                click.echo("Error: Failed to register MCP server with Claude", err=True)
-                click.echo(f"  {result.stderr}", err=True)
-                sys.exit(1)
+                detail = f"\n  {result.stderr}" if result.stderr else ""
+                raise UserError(f"Failed to register MCP server with Claude{detail}")
         except FileNotFoundError:
-            click.echo("Error: Claude CLI not found in PATH", err=True)
-            click.echo("  Make sure Claude Code is installed and in your PATH", err=True)
-            sys.exit(1)
+            raise UserError(
+                "Claude CLI not found in PATH\n"
+                "  Make sure Claude Code is installed and in your PATH"
+            )
 
     elif ai == "antigravity":
         # Antigravity has no CLI registration command; config is written directly.
@@ -423,14 +437,14 @@ def _mcp_install_global():
 
     mcp_cmd = shutil.which("qrag-mcp-server")
     if not mcp_cmd:
-        click.echo("Error: qrag-mcp-server not found in PATH", err=True)
-        sys.exit(1)
+        raise UserError("qrag-mcp-server not found in PATH")
 
     available_agents = _detect_available_agents()
     if not available_agents:
-        click.echo("Error: No CLI agents found (gemini, claude, or antigravity)", err=True)
-        click.echo("Please install Gemini CLI, Claude Code, or Antigravity CLI first.", err=True)
-        sys.exit(1)
+        raise UserError(
+            "No CLI agents found (gemini, claude, or antigravity)\n"
+            "Please install Gemini CLI, Claude Code, or Antigravity CLI first."
+        )
 
     click.echo(f"Detected available agents: {', '.join(available_agents)}")
     click.echo()
@@ -489,8 +503,7 @@ def _skills_install(ai: str, global_install: bool) -> None:
             f.write(_SKILL_CONTENT)
 
     else:
-        click.echo(f"Error: Unknown AI tool '{ai}'", err=True)
-        sys.exit(1)
+        raise UserError(f"Unknown AI tool '{ai}'")
 
     click.echo(f"✓ Installed /qrag skill for {ai}")
     click.echo(f"  File: {skill_file}")
@@ -500,9 +513,10 @@ def _skills_install_global() -> None:
     """Install /qrag skill for all detected agents (global)."""
     available_agents = _detect_available_agents()
     if not available_agents:
-        click.echo("Error: No CLI agents found (gemini, claude, or antigravity)", err=True)
-        click.echo("Please install Gemini CLI, Claude Code, or Antigravity CLI first.", err=True)
-        sys.exit(1)
+        raise UserError(
+            "No CLI agents found (gemini, claude, or antigravity)\n"
+            "Please install Gemini CLI, Claude Code, or Antigravity CLI first."
+        )
 
     click.echo(f"Detected available agents: {', '.join(available_agents)}")
     click.echo()
@@ -542,8 +556,8 @@ def _ensure_build_deps() -> None:
     if not missing:
         return
 
-    click.echo(
-        f"Error: build dependencies not installed (missing: {', '.join(missing)}).\n"
+    raise UserError(
+        f"build dependencies not installed (missing: {', '.join(missing)}).\n"
         "\n"
         "Re-install qrag with the 'build' and 'cpu' extras:\n"
         "  uv tool install --reinstall 'qrag[build,cpu]'\n"
@@ -552,10 +566,8 @@ def _ensure_build_deps() -> None:
         "  poetry add qrag --extras build --extras cpu\n"
         "\n"
         "For GPU-accelerated embedding, use 'gpu' instead of 'cpu':\n"
-        "  uv tool install --reinstall 'qrag[build,gpu]'\n",
-        err=True,
+        "  uv tool install --reinstall 'qrag[build,gpu]'\n"
     )
-    sys.exit(1)
 
 
 def _sha256(path: Path) -> str:
@@ -1371,11 +1383,7 @@ def _confirm_build(yes_flag: bool) -> None:
         confirmed = click.confirm("Proceed with build?", default=False)
     except click.Abort:
         if not sys.stdin.isatty():
-            click.echo(
-                "Error: build confirmation requires --yes in non-interactive mode.",
-                err=True,
-            )
-            sys.exit(1)
+            raise UserError("build confirmation requires --yes in non-interactive mode.")
         raise
     if not confirmed:
         click.echo("Aborted.")
@@ -1417,24 +1425,15 @@ def build(input_dirs: tuple[Path, ...], output: str, device: str, limit_cpu: int
     from .embedder import default_batch_size, resolve_device
 
     if limit_cpu is not None and limit_cpu < 1:
-        click.echo(
-            f"Error: --limit-cpu={limit_cpu} must be at least 1.",
-            err=True,
-        )
-        sys.exit(1)
+        raise UserError(f"--limit-cpu={limit_cpu} must be at least 1.")
 
     if limit_cpu is not None and limit_cpu > (os.cpu_count() or 1):
-        click.echo(
-            f"Error: --limit-cpu={limit_cpu} exceeds available cores ({os.cpu_count()}).",
-            err=True,
-        )
-        sys.exit(1)
+        raise UserError(f"--limit-cpu={limit_cpu} exceeds available cores ({os.cpu_count()}).")
 
     try:
         resolved_device = resolve_device(device)
     except ValueError as e:
-        click.echo(f"Error: {e}", err=True)
-        sys.exit(1)
+        raise UserError(str(e))
 
     if batch_size is None:
         batch_size = default_batch_size(resolved_device)
@@ -1497,8 +1496,7 @@ def build(input_dirs: tuple[Path, ...], output: str, device: str, limit_cpu: int
     all_doc_files = [f for files in doc_by_dir.values() for f in files]
 
     if not all_code_files and not all_doc_files:
-        click.echo("No supported source, build, or doc files found in any input directory.", err=True)
-        sys.exit(1)
+        raise UserError("No supported source, build, or doc files found in any input directory.")
 
     _logger.info("build: %d code file(s), %d doc file(s)", len(all_code_files), len(all_doc_files))
 
@@ -1836,7 +1834,7 @@ def search(ctx, top_k: int, as_json: bool):
 
     if not found_any:
         click.echo("No results found in code or docs.")
-        sys.exit(1)
+        raise _CleanExit(1)
 
 
 @search.command("code")
@@ -1851,8 +1849,7 @@ def search_code(query: str, top_k: int, as_json: bool):
 
     dbs = [p for p in code_db_paths() if p.exists()]
     if not dbs:
-        click.echo("No active code databases. Run `qrag ai active <version>` first.", err=True)
-        sys.exit(1)
+        raise UserError("No active code databases. Run `qrag ai active <version>` first.")
 
     with _spinner("Searching…"):
         q_emb = embed_one(query)
@@ -1893,8 +1890,7 @@ def search_docs(query: str, top_k: int, as_json: bool):
 
     dbs = [p for p in docs_db_paths() if p.exists()]
     if not dbs:
-        click.echo("No active docs databases. Run `qrag ai active <version>` first.", err=True)
-        sys.exit(1)
+        raise UserError("No active docs databases. Run `qrag ai active <version>` first.")
 
     with _spinner("Searching…"):
         q_emb = embed_one(query)
@@ -1934,8 +1930,7 @@ def search_symbol(name: str, as_json: bool):
 
     dbs = [p for p in code_db_paths() if p.exists()]
     if not dbs:
-        click.echo("No active code databases. Run `qrag ai active <version>` first.", err=True)
-        sys.exit(1)
+        raise UserError("No active code databases. Run `qrag ai active <version>` first.")
 
     result = None
     for db in dbs:
@@ -1947,7 +1942,7 @@ def search_symbol(name: str, as_json: bool):
             click.echo(json.dumps({"error": f"Symbol '{name}' not found"}))
         else:
             click.echo(f"Symbol '{name}' not found.")
-        sys.exit(1)
+        raise _CleanExit(1)
 
     if as_json:
         click.echo(json.dumps(result, indent=2))
@@ -1983,8 +1978,7 @@ def search_register(
     code_dbs = [p for p in code_db_paths() if p.exists()]
     docs_dbs = [p for p in docs_db_paths() if p.exists()]
     if not code_dbs and not docs_dbs:
-        click.echo("No active databases. Run `qrag ai active <version>` first.", err=True)
-        sys.exit(1)
+        raise UserError("No active databases. Run `qrag ai active <version>` first.")
 
     result = fanout_lookup_register(
         code_dbs,
@@ -2014,15 +2008,13 @@ def search_page(doc_name: str, page_number: int, padding: int, as_json: bool):
 
     docs_dbs = [p for p in docs_db_paths() if p.exists()]
     if not docs_dbs:
-        click.echo("No active docs databases. Run `qrag ai active <version>` first.", err=True)
-        sys.exit(1)
+        raise UserError("No active docs databases. Run `qrag ai active <version>` first.")
 
     res = fanout_get_page_context(
         docs_dbs, doc_name=doc_name, page_number=page_number, padding_pages=padding
     )
     if res is None:
-        click.echo(f"No pages found for '{doc_name}' around page {page_number}.", err=True)
-        sys.exit(1)
+        raise UserError(f"No pages found for '{doc_name}' around page {page_number}.")
 
     if as_json:
         click.echo(json.dumps(res, indent=2))
@@ -2048,8 +2040,7 @@ def hub_list():
     """List available versions on the configured repository."""
     url = repo_url()
     if not url:
-        click.echo("Error: No repo URL configured. Set it with environment or config.", err=True)
-        sys.exit(1)
+        raise UserError("No repo URL configured. Set it with environment or config.")
 
     from .github_distribution import list_databases as gh_list
     gh_list(url)
@@ -2061,8 +2052,7 @@ def hub_download(version: str):
     """Download a version database from the repository."""
     url = repo_url()
     if not url:
-        click.echo("Error: No repo URL configured. Set it with environment or config.", err=True)
-        sys.exit(1)
+        raise UserError("No repo URL configured. Set it with environment or config.")
 
     from .github_distribution import download_database
     with _spinner(f"Downloading '{version}'…"):
@@ -2079,13 +2069,11 @@ def hub_push(version: str, force: bool):
     """Push version databases to the repository."""
     url = repo_url()
     if not url:
-        click.echo("Error: No repo URL configured. Set it with environment or config.", err=True)
-        sys.exit(1)
+        raise UserError("No repo URL configured. Set it with environment or config.")
 
     version_dir = CACHE_DIR / version
     if not version_dir.exists():
-        click.echo(f"Version '{version}' not found in {CACHE_DIR}.", err=True)
-        sys.exit(1)
+        raise UserError(f"Version '{version}' not found in {CACHE_DIR}.")
 
     from .github_distribution import push_to_github
     with _spinner(f"Pushing '{version}'…"):
@@ -2302,11 +2290,11 @@ def explore_stats(version: str):
     """Show detailed statistics for a local database VERSION."""
     from . import explore as _explore
     if version not in _explore.local_version_names():
-        click.echo(f"Error: version '{version}' not found in ~/.qrag.", err=True)
         available = _explore.local_version_names()
+        msg = f"version '{version}' not found in ~/.qrag."
         if available:
-            click.echo(f"Available: {', '.join(available)}", err=True)
-        sys.exit(1)
+            msg += f"\nAvailable: {', '.join(available)}"
+        raise UserError(msg)
     _render_stats(_explore.compute_stats(version))
 
 
@@ -2347,8 +2335,7 @@ def explore_diff(v1: str, v2: str, as_json: bool, verbose: bool):
 
     for v in (v1, v2):
         if v not in _explore.local_version_names():
-            click.echo(f"Error: version '{v}' not found in ~/.qrag.", err=True)
-            sys.exit(1)
+            raise UserError(f"version '{v}' not found in ~/.qrag.")
 
     diff = _explore.compute_diff(v1, v2)
 
@@ -2377,8 +2364,7 @@ def explore_download(version: str, remote: str | None):
         backend = _explore.get_backend(remote)
         backend.check_auth()
     except _explore.RemoteError as e:
-        click.echo(f"Error: {e}", err=True)
-        sys.exit(1)
+        raise UserError(str(e))
 
     with _spinner(f"Downloading '{version}' from '{backend.name}'…"):
         backend.download(version, CACHE_DIR)
@@ -2395,8 +2381,7 @@ def _remote_delete(version: str, remote: str, yes: bool) -> None:
     try:
         backend = _explore.get_backend(remote or None)
     except _explore.RemoteError as e:
-        click.echo(f"Error: {e}", err=True)
-        sys.exit(1)
+        raise UserError(str(e))
 
     click.echo(
         f"⚠  About to DELETE published version '{version}' from remote "
@@ -2406,8 +2391,7 @@ def _remote_delete(version: str, remote: str, yes: bool) -> None:
 
     if not yes:
         if not sys.stdin.isatty():
-            click.echo("Error: remote delete requires --yes in non-interactive mode.", err=True)
-            sys.exit(1)
+            raise UserError("remote delete requires --yes in non-interactive mode.")
         typed = click.prompt(f"Type the version name '{version}' to confirm",
                              default="", show_default=False)
         if typed != version:
@@ -2419,8 +2403,7 @@ def _remote_delete(version: str, remote: str, yes: bool) -> None:
         with _spinner(f"Deleting '{version}' from '{backend.name}'…"):
             backend.delete_remote(version)
     except _explore.RemoteError as e:
-        click.echo(f"Error: {e}", err=True)
-        sys.exit(1)
+        raise UserError(str(e))
     click.echo(f"✓ Deleted '{version}' from remote '{backend.name}'.")
 
 
@@ -2439,11 +2422,11 @@ def explore_delete(version: str, remote: str | None, yes: bool):
         return
 
     if version not in _explore.local_version_names():
-        click.echo(f"Error: version '{version}' not found in ~/.qrag.", err=True)
         available = _explore.local_version_names()
+        msg = f"version '{version}' not found in ~/.qrag."
         if available:
-            click.echo(f"Available: {', '.join(available)}", err=True)
-        sys.exit(1)
+            msg += f"\nAvailable: {', '.join(available)}"
+        raise UserError(msg)
 
     info = _explore.gather_version(version)
     content = "+".join(k for k, present in (("code", info.has_code), ("docs", info.has_docs)) if present)
@@ -2454,8 +2437,7 @@ def explore_delete(version: str, remote: str | None, yes: bool):
 
     if not yes:
         if not sys.stdin.isatty():
-            click.echo("Error: deleting requires --yes in non-interactive mode.", err=True)
-            sys.exit(1)
+            raise UserError("deleting requires --yes in non-interactive mode.")
         if not click.confirm("Proceed?", default=False):
             click.echo("Aborted.")
             return
@@ -2470,8 +2452,7 @@ def _push_all_remotes(version: str, dry_run: bool, force: bool) -> None:
     from .config import get_remotes
 
     if not get_remotes():
-        click.echo("Error: no remotes configured. Add one with 'qrag explore add-remote'.", err=True)
-        sys.exit(1)
+        raise UserError("no remotes configured. Add one with 'qrag explore add-remote'.")
 
     outcomes = _explore.push_all_remotes(version, force=force, dry_run=dry_run)
     icons = {"ok": "✓", "skipped": "·", "failed": "✗", "dry-run": "?"}
@@ -2489,7 +2470,7 @@ def _push_all_remotes(version: str, dry_run: bool, force: bool) -> None:
         click.echo("\nRe-run the failed remotes individually:")
         for remote in failed:
             click.echo(f"  qrag explore push {version} --remote {remote}")
-        sys.exit(1)
+        raise _CleanExit(1)
 
 
 @explore.command("push")
@@ -2505,8 +2486,7 @@ def explore_push(version: str, remote: str | None, all_remotes: bool, dry_run: b
     from .explore import human_size
 
     if version not in _explore.local_version_names():
-        click.echo(f"Error: version '{version}' not found in ~/.qrag.", err=True)
-        sys.exit(1)
+        raise UserError(f"version '{version}' not found in ~/.qrag.")
 
     if all_remotes:
         _push_all_remotes(version, dry_run, force)
@@ -2515,8 +2495,7 @@ def explore_push(version: str, remote: str | None, all_remotes: bool, dry_run: b
     try:
         backend = _explore.resolve_push_backend(version, remote)
     except _explore.RemoteError as e:
-        click.echo(f"Error: {e}", err=True)
-        sys.exit(1)
+        raise UserError(str(e))
 
     version_dir = CACHE_DIR / version
     files = [f for f in ("code.db", "docs.db", "config.json", "build-report.txt", "manifest.json")
@@ -2532,8 +2511,7 @@ def explore_push(version: str, remote: str | None, all_remotes: bool, dry_run: b
     try:
         backend.check_auth()
     except _explore.RemoteError as e:
-        click.echo(f"Error: {e}", err=True)
-        sys.exit(1)
+        raise UserError(str(e))
 
     with _spinner(f"Pushing '{version}' to '{backend.name}'…"):
         backend.push(version, version_dir, force=force)
@@ -2551,10 +2529,10 @@ def explore_add_remote(name: str, url: str, remote_type: str):
     from .config import add_remote, get_remote
 
     if remote_type not in _explore.backend_types():
-        click.echo(
-            f"Error: unknown remote type '{remote_type}'. "
-            f"Known: {', '.join(_explore.backend_types())}.", err=True)
-        sys.exit(1)
+        raise UserError(
+            f"unknown remote type '{remote_type}'. "
+            f"Known: {', '.join(_explore.backend_types())}."
+        )
     if get_remote(name):
         click.echo(f"Remote '{name}' already exists — updating it.")
     add_remote(name, remote_type, url)
@@ -2569,8 +2547,7 @@ def explore_remove_remote(name: str):
     if remove_remote(name):
         click.echo(f"✓ Removed remote '{name}'.")
     else:
-        click.echo(f"Error: no remote named '{name}'.", err=True)
-        sys.exit(1)
+        raise UserError(f"no remote named '{name}'.")
 
 
 @explore.command("list-remotes")
@@ -2617,13 +2594,12 @@ def explore_set_remote(version: str, remote: str):
     from .config import get_remote
 
     if version not in _explore.local_version_names():
-        click.echo(f"Error: version '{version}' not found in ~/.qrag.", err=True)
-        sys.exit(1)
+        raise UserError(f"version '{version}' not found in ~/.qrag.")
     if not get_remote(remote):
-        click.echo(
-            f"Error: no remote named '{remote}'. "
-            "Add it with 'qrag explore add-remote'.", err=True)
-        sys.exit(1)
+        raise UserError(
+            f"no remote named '{remote}'. "
+            "Add it with 'qrag explore add-remote'."
+        )
     _explore.set_origin_remote(version, remote)
     click.echo(f"✓ '{version}' origin set to '{remote}'.")
 
@@ -2674,6 +2650,11 @@ def main() -> None:
 
     try:
         cli(standalone_mode=False)
+    except click.ClickException as e:
+        e.show()
+        _exit_code = e.exit_code
+    except _CleanExit as e:
+        _exit_code = e.exit_code or 0
     except click.exceptions.Exit as e:
         _exit_code = e.exit_code or 0
         if _exit_code != 0:
