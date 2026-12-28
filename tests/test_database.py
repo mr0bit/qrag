@@ -16,10 +16,12 @@ from qrag.database import (
     insert_doc_pages_batch,
     insert_doc_section,
     list_symbols,
+    load_failed_paths,
     load_manifest,
     search_code,
     search_docs,
     upsert_manifest_row,
+    upsert_manifest_rows_batch,
 )
 from qrag.doc_parser import DocPage
 from qrag.embedder import EMBEDDING_DIM, from_blob, to_blob
@@ -388,3 +390,195 @@ def test_doc_pages_insert_delete_and_fallback(tmp_path):
 
     delete_sections_for_source(db_path, "doc.pdf")
     assert get_page_context(db_path, "doc.pdf", 5) is None
+
+
+# ---------------------------------------------------------------------------
+# file_manifest outcome columns, migration, touch-preservation, load_failed_paths
+# ---------------------------------------------------------------------------
+
+
+_OUTCOME_COLS = {"status": "TEXT", "reason": "TEXT", "chunk_count": "INTEGER", "error_ratio": "REAL"}
+
+
+def _manifest_columns(db_path) -> dict[str, str]:
+    conn = sqlite3.connect(str(db_path))
+    try:
+        return {row[1]: row[2] for row in conn.execute("PRAGMA table_info(file_manifest)").fetchall()}
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize("init_fn,name", [(init_code_db, "code.db"), (init_docs_db, "docs.db")])
+def test_new_db_has_manifest_outcome_columns(tmp_path, init_fn, name):
+    db_path = tmp_path / name
+    init_fn(db_path)
+    cols = _manifest_columns(db_path)
+    for col, col_type in _OUTCOME_COLS.items():
+        assert cols.get(col) == col_type
+
+
+def test_old_4col_manifest_migrates_via_open(tmp_path):
+    """Opening a legacy 4-column file_manifest adds outcome columns with NULL defaults."""
+    db_path = tmp_path / "legacy_code.db"
+    conn = sqlite3.connect(str(db_path))
+    conn.execute(
+        """
+        CREATE TABLE file_manifest (
+            rel_path   TEXT NOT NULL,
+            input_root TEXT NOT NULL,
+            mtime      REAL NOT NULL,
+            sha256     TEXT NOT NULL,
+            PRIMARY KEY (rel_path, input_root)
+        )
+        """
+    )
+    conn.execute(
+        "INSERT INTO file_manifest (rel_path, input_root, mtime, sha256) VALUES (?, ?, ?, ?)",
+        ("old.c", "/root", 42.0, "deadbeef"),
+    )
+    conn.commit()
+    conn.close()
+
+    m = load_manifest(db_path)
+    assert m == {("/root", "old.c"): (42.0, "deadbeef")}
+
+    cols = _manifest_columns(db_path)
+    for col, col_type in _OUTCOME_COLS.items():
+        assert cols.get(col) == col_type
+
+    conn = sqlite3.connect(str(db_path))
+    try:
+        row = conn.execute(
+            "SELECT status, reason, chunk_count, error_ratio FROM file_manifest WHERE rel_path = 'old.c'"
+        ).fetchone()
+    finally:
+        conn.close()
+    assert row == (None, None, None, None)
+
+
+def test_legacy_4col_insert_against_new_schema(tmp_path):
+    """A legacy 4-column INSERT still succeeds against the new 8-column schema."""
+    db_path = tmp_path / "code.db"
+    init_code_db(db_path)
+    conn = sqlite3.connect(str(db_path))
+    conn.execute(
+        "INSERT INTO file_manifest (rel_path, input_root, mtime, sha256) VALUES (?, ?, ?, ?)",
+        ("legacy.c", "/root", 10.0, "abc"),
+    )
+    conn.commit()
+    row = conn.execute(
+        "SELECT mtime, sha256, status, reason, chunk_count, error_ratio "
+        "FROM file_manifest WHERE rel_path = 'legacy.c'"
+    ).fetchone()
+    conn.close()
+    assert row == (10.0, "abc", None, None, None, None)
+
+
+def test_upsert_manifest_preserves_outcome_columns_on_touch(tmp_path):
+    """Same-sha new-mtime updates must not erase status, reason, chunk_count, or error_ratio."""
+    db_path = tmp_path / "code.db"
+    init_code_db(db_path)
+    conn = sqlite3.connect(str(db_path))
+    conn.execute(
+        "INSERT INTO file_manifest "
+        "(rel_path, input_root, mtime, sha256, status, reason, chunk_count, error_ratio) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        ("broken.c", "/root", 100.0, "same_sha", "parse_failed", "syntax error", 0, 0.75),
+    )
+    conn.execute(
+        "INSERT INTO file_manifest "
+        "(rel_path, input_root, mtime, sha256, status, reason, chunk_count, error_ratio) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        ("broken_batch.c", "/root", 100.0, "same_sha_b", "unreadable", "permission denied", 0, None),
+    )
+    conn.commit()
+    conn.close()
+
+    upsert_manifest_row(db_path, "broken.c", "/root", 250.0, "same_sha")
+    upsert_manifest_rows_batch(db_path, [("broken_batch.c", "/root", 300.0, "same_sha_b")])
+
+    conn = sqlite3.connect(str(db_path))
+    row1 = conn.execute(
+        "SELECT mtime, sha256, status, reason, chunk_count, error_ratio "
+        "FROM file_manifest WHERE rel_path = 'broken.c'"
+    ).fetchone()
+    row2 = conn.execute(
+        "SELECT mtime, sha256, status, reason, chunk_count, error_ratio "
+        "FROM file_manifest WHERE rel_path = 'broken_batch.c'"
+    ).fetchone()
+    conn.close()
+
+    assert row1 == (250.0, "same_sha", "parse_failed", "syntax error", 0, 0.75)
+    assert row2 == (300.0, "same_sha_b", "unreadable", "permission denied", 0, None)
+
+
+def test_manifest_migration_idempotent_and_cached(tmp_path, monkeypatch):
+    """Migration runs at most once per DB path per process."""
+    import qrag.database as db_mod
+
+    db_path = tmp_path / "cached.db"
+    conn = sqlite3.connect(str(db_path))
+    conn.execute(
+        """
+        CREATE TABLE file_manifest (
+            rel_path   TEXT NOT NULL,
+            input_root TEXT NOT NULL,
+            mtime      REAL NOT NULL,
+            sha256     TEXT NOT NULL,
+            PRIMARY KEY (rel_path, input_root)
+        )
+        """
+    )
+    conn.commit()
+    conn.close()
+
+    assert db_path.resolve() not in db_mod._MIGRATED_MANIFEST_PATHS
+    load_manifest(db_path)
+    assert db_path.resolve() in db_mod._MIGRATED_MANIFEST_PATHS
+
+    # Second open must short-circuit before running ALTER TABLEs again.
+    called = []
+    orig_has_table = db_mod._has_table
+
+    def spy_has_table(db, table_name):
+        called.append(table_name)
+        return orig_has_table(db, table_name)
+
+    monkeypatch.setattr(db_mod, "_has_table", spy_has_table)
+    upsert_manifest_row(db_path, "a.c", "/root", 1.0, "sha1")
+    delete_manifest_row(db_path, "a.c", "/root")
+    assert called == []
+
+
+def test_load_failed_paths(tmp_path):
+    """load_failed_paths returns only 'unreadable' and 'parse_failed' rows."""
+    missing = tmp_path / "does_not_exist.db"
+    assert load_failed_paths(missing) == set()
+
+    db_path = tmp_path / "code.db"
+    init_code_db(db_path)
+    conn = sqlite3.connect(str(db_path))
+    rows = [
+        ("ok.c", "/r", 1.0, "s1", "ok"),
+        ("ok_text.c", "/r", 1.0, "s2", "ok_text"),
+        ("nosym.c", "/r", 1.0, "s3", "no_symbols"),
+        ("empty.c", "/r", 1.0, "s4", "empty"),
+        ("unsup.bin", "/r", 1.0, "s5", "unsupported"),
+        ("legacy.c", "/r", 1.0, "s6", None),
+        ("bad_read.c", "/r", 1.0, "s7", "unreadable"),
+        ("bad_parse.c", "/r", 1.0, "s8", "parse_failed"),
+    ]
+    conn.executemany(
+        "INSERT INTO file_manifest (rel_path, input_root, mtime, sha256, status) VALUES (?,?,?,?,?)",
+        rows,
+    )
+    conn.commit()
+    conn.close()
+
+    assert load_failed_paths(db_path) == {
+        ("/r", "bad_read.c"),
+        ("/r", "bad_parse.c"),
+    }
+    # load_manifest return shape remains unchanged: {(root, rel): (mtime, sha)}
+    manifest = load_manifest(db_path)
+    assert manifest[("/r", "bad_parse.c")] == (1.0, "s8")
