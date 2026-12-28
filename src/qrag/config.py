@@ -152,6 +152,16 @@ def live_registry_path() -> Path:
     return live_cache_dir() / "registry.db"
 
 
+def live_daemon_lock_path() -> Path:
+    """Return `<QRAG_HOME>/cache/daemon.lock` storing active daemon IPC details."""
+    return live_cache_dir() / "daemon.lock"
+
+
+def live_daemon_start_lock_path() -> Path:
+    """Return `<QRAG_HOME>/cache/daemon.start.lock` serializing auto-start."""
+    return live_cache_dir() / "daemon.start.lock"
+
+
 # ---------------------------------------------------------------------------
 # Named remotes registry (multi-remote distribution)
 # ---------------------------------------------------------------------------
