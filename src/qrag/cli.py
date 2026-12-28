@@ -2626,6 +2626,148 @@ def explore_import(zip_path: str, version_override: str | None, yes: bool):
     import_version(Path(zip_path), version_override, yes)
 
 
+# ---------------------------------------------------------------------------
+# LIVE — On-demand Live QRAG daemon & background PDF indexing
+# ---------------------------------------------------------------------------
+
+
+@cli.group("live")
+def live():
+    """Manage the on-demand Live QRAG daemon and background PDF jobs."""
+    pass
+
+
+@live.command("serve")
+@click.option("--host", default="127.0.0.1", show_default=True,
+              help="Bind address for local IPC server.")
+@click.option("--port", type=int, default=0, show_default=True,
+              help="TCP port to bind (0 chooses an ephemeral port).")
+@click.option("--max-workers", type=int, default=None,
+              help="Maximum concurrent background workers (default: min(2, max(1, cpu//2))).")
+@click.option("--idle-timeout", type=float, default=300.0, show_default=True,
+              help="Shut down cleanly after this many idle seconds (0 disables).")
+def live_serve(host: str, port: int, max_workers: int | None, idle_timeout: float):
+    """Run the local Live QRAG daemon foreground server."""
+    from .live_daemon import LiveDaemon, LiveDaemonServer
+
+    daemon = LiveDaemon(max_workers=max_workers, idle_timeout_s=idle_timeout)
+    server = LiveDaemonServer(daemon, host=host, port=port)
+    info = server.start()
+    click.echo(
+        f"Live QRAG daemon listening on {info.host}:{info.port} "
+        f"(pid={info.pid}, max_workers={daemon.max_workers}, "
+        f"idle_timeout={daemon.idle_timeout_s}s)"
+    )
+    server.serve_forever(install_signal_handlers=True)
+
+
+@live.command("enqueue")
+@click.argument("pdf_path", type=click.Path(exists=True, dir_okay=False))
+@click.option("--sha256", default=None, help="Optional precomputed SHA-256 digest.")
+@click.option("--page-count", type=int, default=0, help="Optional known page count.")
+@click.option("--session-id", default=None, help="Optional caller session identifier.")
+@click.option("--force", is_flag=True, help="Re-enqueue even if already completed.")
+@click.option("--no-autostart", is_flag=True, help="Fail if daemon is not already running.")
+@click.option("--json", "as_json", is_flag=True, help="Emit JSON output.")
+def live_enqueue(
+    pdf_path: str,
+    sha256: str | None,
+    page_count: int,
+    session_id: str | None,
+    force: bool,
+    no_autostart: bool,
+    as_json: bool,
+):
+    """Enqueue a PDF for background indexing (deduplicated by path + sha256)."""
+    from .live_daemon import DaemonClient, DaemonError, ensure_daemon_running
+
+    try:
+        if no_autostart:
+            client = DaemonClient.from_lockfile()
+            if client is None:
+                raise UserError("Live QRAG daemon is not running.")
+        else:
+            client = ensure_daemon_running()
+        result = client.submit(
+            pdf_path,
+            sha256=sha256,
+            page_count=page_count,
+            session_id=session_id,
+            force=force,
+        )
+    except DaemonError as exc:
+        raise UserError(str(exc)) from exc
+
+    if as_json:
+        click.echo(json.dumps(result, indent=2))
+        return
+    job = result["job"]
+    dedup_note = " (deduplicated)" if result["deduplicated"] else ""
+    click.echo(f"Job {job['job_id']}: {job['state']}{dedup_note} — {job['source_path']}")
+
+
+@live.command("status")
+@click.option("--job-id", default=None, help="Inspect a specific job ID.")
+@click.option("--sha256", default=None, help="Inspect the latest job for this SHA-256.")
+@click.option("--path", "source_path", default=None, help="Inspect the latest job for this file path.")
+@click.option("--no-autostart", is_flag=True, help="Do not auto-start the daemon if stopped.")
+@click.option("--json", "as_json", is_flag=True, help="Emit JSON output.")
+def live_status(
+    job_id: str | None,
+    sha256: str | None,
+    source_path: str | None,
+    no_autostart: bool,
+    as_json: bool,
+):
+    """Show Live QRAG daemon status and optional job state."""
+    from .live_daemon import DaemonClient, DaemonError, ensure_daemon_running
+
+    try:
+        if no_autostart:
+            client = DaemonClient.from_lockfile()
+            if client is None:
+                if as_json:
+                    click.echo(json.dumps({"running": False}, indent=2))
+                else:
+                    click.echo("Live QRAG daemon is not running.")
+                return
+            result = client.status(job_id=job_id, sha256=sha256, source_path=source_path)
+        else:
+            client = ensure_daemon_running()
+            result = client.status(job_id=job_id, sha256=sha256, source_path=source_path)
+    except DaemonError as exc:
+        raise UserError(str(exc)) from exc
+
+    if as_json:
+        click.echo(json.dumps(result, indent=2))
+        return
+    d = result["daemon"]
+    click.echo(
+        f"Daemon pid={d['pid']} active={d['active_jobs']}/{d['max_workers']} "
+        f"queued={d['queued_jobs']} running={d['running_jobs']} "
+        f"completed={d['completed_jobs']} failed={d['failed_jobs']}"
+    )
+    job = result.get("job")
+    if job is not None:
+        click.echo(
+            f"Job {job['job_id']}: {job['state']} "
+            f"pages={job['pages_done']}/{job['page_count']} "
+            f"sha256={job['sha256'][:12]}"
+        )
+
+
+@live.command("stop")
+def live_stop():
+    """Gracefully stop the running Live QRAG daemon."""
+    from .live_daemon import stop_daemon
+
+    stopped = stop_daemon()
+    if stopped:
+        click.echo("Live QRAG daemon stopped.")
+    else:
+        click.echo("Live QRAG daemon was not running.")
+
+
 def _apply_system_certs() -> None:
     """Make Python use the OS certificate store (same as browsers, git, curl).
 
