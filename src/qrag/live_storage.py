@@ -136,6 +136,24 @@ def open_live_db(
     return db
 
 
+_MICRO_DB_MIGRATIONS: tuple[tuple[str, str], ...] = (
+    ("sha256", "TEXT"),
+    ("page_num", "INTEGER"),
+    ("parser_tier", "TEXT"),
+)
+
+
+def ensure_micro_db_migrations(db: sqlite3.Connection) -> None:
+    """Ensure provenance columns exist on ``doc_sections`` for older micro-DBs."""
+    existing_cols = {
+        row["name"]
+        for row in db.execute("PRAGMA table_info(doc_sections)").fetchall()
+    }
+    for col_name, col_type in _MICRO_DB_MIGRATIONS:
+        if col_name not in existing_cols:
+            db.execute(f"ALTER TABLE doc_sections ADD COLUMN {col_name} {col_type}")
+
+
 def init_micro_db(sha256: str, cache_dir: Path | None = None) -> Path:
     """Create/initialize a content-addressed per-PDF micro-DB in WAL mode."""
     db_path = micro_db_path(sha256, cache_dir=cache_dir)
@@ -157,7 +175,10 @@ def init_micro_db(sha256: str, cache_dir: Path | None = None) -> Path:
                 doc_revision   TEXT,
                 doc_status     TEXT,
                 word_count     INTEGER,
-                fig_table_refs TEXT
+                fig_table_refs TEXT,
+                sha256         TEXT,
+                page_num       INTEGER,
+                parser_tier    TEXT
             );
             CREATE VIRTUAL TABLE IF NOT EXISTS vec_docs USING vec0(
                 section_id INTEGER,
@@ -186,6 +207,15 @@ def init_micro_db(sha256: str, cache_dir: Path | None = None) -> Path:
                 value TEXT NOT NULL
             );
         """)
+        ensure_micro_db_migrations(db)
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_doc_sections_tier "
+            "ON doc_sections (parser_tier)"
+        )
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_doc_sections_page_num "
+            "ON doc_sections (page_num)"
+        )
         db.commit()
     finally:
         db.close()
