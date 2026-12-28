@@ -30,12 +30,39 @@ _FTS_TOKEN_RE = re.compile(r"[A-Za-z0-9_]+")
 _EXACT_HW_TOKEN_RE = re.compile(r"(?:^0[xX][0-9a-fA-F_]+$|^[0-9a-fA-F]+[hH]$|^[A-Z][A-Z0-9_]{2,}$)")
 
 
+_MANIFEST_MIGRATIONS: list[tuple[str, str]] = [
+    # (column, type)
+    ("status",      "TEXT"),
+    ("reason",      "TEXT"),
+    ("chunk_count", "INTEGER"),
+    ("error_ratio", "REAL"),
+]
+_MIGRATED_MANIFEST_PATHS: set[Path] = set()
+
+
+def _migrate_manifest_if_needed(db: sqlite3.Connection, db_path: Path) -> None:
+    """Apply `_MANIFEST_MIGRATIONS` at most once per DB path per process."""
+    key = db_path.resolve()
+    if key in _MIGRATED_MANIFEST_PATHS:
+        return
+    if not _has_table(db, "file_manifest"):
+        return
+    for col, col_type in _MANIFEST_MIGRATIONS:
+        try:
+            db.execute(f"ALTER TABLE file_manifest ADD COLUMN {col} {col_type}")
+            db.commit()
+        except sqlite3.OperationalError:
+            pass  # column already exists
+    _MIGRATED_MANIFEST_PATHS.add(key)
+
+
 def _open(db_path: Path) -> sqlite3.Connection:
     db = sqlite3.connect(str(db_path))
     db.enable_load_extension(True)
     sqlite_vec.load(db)
     db.enable_load_extension(False)
     db.row_factory = sqlite3.Row
+    _migrate_manifest_if_needed(db, db_path)
     return db
 
 
@@ -233,10 +260,14 @@ def init_code_db(db_path: Path) -> None:
             CREATE INDEX IF NOT EXISTS idx_registers_name ON registers (register_name);
             CREATE INDEX IF NOT EXISTS idx_registers_file ON registers (file_path);
             CREATE TABLE IF NOT EXISTS file_manifest (
-                rel_path   TEXT NOT NULL,
-                input_root TEXT NOT NULL,
-                mtime      REAL NOT NULL,
-                sha256     TEXT NOT NULL,
+                rel_path    TEXT NOT NULL,
+                input_root  TEXT NOT NULL,
+                mtime       REAL NOT NULL,
+                sha256      TEXT NOT NULL,
+                status      TEXT,
+                reason      TEXT,
+                chunk_count INTEGER,
+                error_ratio REAL,
                 PRIMARY KEY (rel_path, input_root)
             );
             CREATE TABLE IF NOT EXISTS build_meta (
@@ -547,7 +578,7 @@ def upsert_manifest_rows_batch(
     db_path: Path,
     rows: list[tuple[str, str, float, str]],
 ) -> None:
-    """Upsert many manifest rows in a single transaction.
+    """Upsert many manifest rows in a single transaction, preserving outcome columns.
 
     Each row is (rel_path, input_root, mtime, sha256).
     """
@@ -556,7 +587,9 @@ def upsert_manifest_rows_batch(
     db = _open(db_path)
     try:
         db.executemany(
-            "INSERT OR REPLACE INTO file_manifest (rel_path, input_root, mtime, sha256) VALUES (?,?,?,?)",
+            "INSERT INTO file_manifest (rel_path, input_root, mtime, sha256) VALUES (?,?,?,?) "
+            "ON CONFLICT(rel_path, input_root) DO UPDATE SET "
+            "mtime = excluded.mtime, sha256 = excluded.sha256",
             rows,
         )
         db.commit()
@@ -667,10 +700,14 @@ def init_docs_db(db_path: Path) -> None:
             CREATE INDEX IF NOT EXISTS idx_doc_pages_source
                 ON doc_pages (source_path);
             CREATE TABLE IF NOT EXISTS file_manifest (
-                rel_path   TEXT NOT NULL,
-                input_root TEXT NOT NULL,
-                mtime      REAL NOT NULL,
-                sha256     TEXT NOT NULL,
+                rel_path    TEXT NOT NULL,
+                input_root  TEXT NOT NULL,
+                mtime       REAL NOT NULL,
+                sha256      TEXT NOT NULL,
+                status      TEXT,
+                reason      TEXT,
+                chunk_count INTEGER,
+                error_ratio REAL,
                 PRIMARY KEY (rel_path, input_root)
             );
             CREATE TABLE IF NOT EXISTS build_meta (
@@ -733,13 +770,32 @@ def get_build_meta(db_path: Path, key: str) -> str | None:
         db.close()
 
 
+def load_failed_paths(db_path: Path) -> set[tuple[str, str]]:
+    """Return {(input_root, rel_path)} for rows with status 'unreadable' or 'parse_failed'."""
+    if not db_path.exists():
+        return set()
+    db = _open(db_path)
+    try:
+        if not _has_table(db, "file_manifest"):
+            return set()
+        rows = db.execute(
+            "SELECT input_root, rel_path FROM file_manifest "
+            "WHERE status IN ('unreadable', 'parse_failed')"
+        ).fetchall()
+    finally:
+        db.close()
+    return {(r["input_root"], r["rel_path"]) for r in rows}
+
+
 def upsert_manifest_row(
     db_path: Path, rel_path: str, input_root: str, mtime: float, sha256: str
 ) -> None:
     db = _open(db_path)
     try:
         db.execute(
-            "INSERT OR REPLACE INTO file_manifest (rel_path, input_root, mtime, sha256) VALUES (?,?,?,?)",
+            "INSERT INTO file_manifest (rel_path, input_root, mtime, sha256) VALUES (?,?,?,?) "
+            "ON CONFLICT(rel_path, input_root) DO UPDATE SET "
+            "mtime = excluded.mtime, sha256 = excluded.sha256",
             (rel_path, input_root, mtime, sha256),
         )
         db.commit()
