@@ -330,6 +330,36 @@ def _insert_registers(db: sqlite3.Connection, entries: list) -> None:
     )
 
 
+_SUBCHUNK_NAME_RE = re.compile(r"#\d+$")
+
+_SYMBOL_UPSERT_SQL = """
+INSERT INTO symbols (name, type, language, file_path, line_number, chunk_id)
+VALUES (?,?,?,?,?,?)
+ON CONFLICT(name) DO UPDATE SET
+    type = excluded.type,
+    language = excluded.language,
+    file_path = excluded.file_path,
+    line_number = excluded.line_number,
+    chunk_id = excluded.chunk_id
+WHERE ? >= (CASE symbols.type
+              WHEN 'text' THEN 0
+              WHEN 'prototype' THEN 1
+              ELSE 2
+            END)
+"""
+
+
+def _symbol_rank(chunk_type: str, symbol_name: str = "") -> int:
+    """Return upsert priority: definition (2) > prototype (1) > sub-chunk / text (0)."""
+    if chunk_type == "text":
+        return 0
+    if chunk_type == "prototype":
+        return 1
+    if symbol_name and _SUBCHUNK_NAME_RE.search(symbol_name):
+        return 0
+    return 2
+
+
 def insert_code_chunk(
     db_path: Path,
     symbol_name: str,
@@ -363,8 +393,9 @@ def insert_code_chunk(
         chunk_id = cur.lastrowid
 
         db.execute(
-            "INSERT OR REPLACE INTO symbols (name, type, language, file_path, line_number, chunk_id) VALUES (?,?,?,?,?,?)",
-            (symbol_name, chunk_type, language, file_path, line_start, chunk_id),
+            _SYMBOL_UPSERT_SQL,
+            (symbol_name, chunk_type, language, file_path, line_start, chunk_id,
+             _symbol_rank(chunk_type, symbol_name)),
         )
 
         db.execute(
@@ -425,8 +456,9 @@ def insert_code_chunks_batch(
             )
             chunk_id = cur.lastrowid
             db.execute(
-                "INSERT OR REPLACE INTO symbols (name, type, language, file_path, line_number, chunk_id) VALUES (?,?,?,?,?,?)",
-                (chunk.symbol_name, chunk.chunk_type, lang, chunk.file_path, chunk.line_start, chunk_id),
+                _SYMBOL_UPSERT_SQL,
+                (chunk.symbol_name, chunk.chunk_type, lang, chunk.file_path, chunk.line_start, chunk_id,
+                 _symbol_rank(chunk.chunk_type, chunk.symbol_name)),
             )
             db.execute(
                 "INSERT INTO vec_code (chunk_id, embedding) VALUES (?,?)",
@@ -1033,7 +1065,7 @@ def search_code(
     db = _open_code(db_path)
     try:
         use_hybrid = bool(query_text.strip()) and _has_table(db, "fts_code")
-        candidate_k = max(top_k * 4, 30) if use_hybrid else top_k
+        candidate_k = max(top_k * 4, 30) if use_hybrid else top_k * 3
 
         vec_rows = db.execute(
             """
@@ -1050,7 +1082,7 @@ def search_code(
         if use_hybrid:
             _, _, has_exact = _build_fts_queries(query_text)
             fts_hits = _fts_search_ids(db, "fts_code", query_text, candidate_k)
-            ranked = _rrf_fuse(vec_hits, fts_hits, top_k=top_k, has_exact_tokens=has_exact)
+            ranked = _rrf_fuse(vec_hits, fts_hits, top_k=candidate_k, has_exact_tokens=has_exact)
         else:
             ranked = [
                 {
@@ -1060,7 +1092,7 @@ def search_code(
                     "lexical_score": None,
                     "match_type": "semantic",
                 }
-                for rid, dist in vec_hits[:top_k]
+                for rid, dist in vec_hits
             ]
 
         if not ranked:
@@ -1088,7 +1120,7 @@ def search_code(
     results = []
     for item in ranked:
         row = row_map.get(item["id"])
-        if row is None:
+        if row is None or row["type"] == "text":
             continue
         snippet, is_truncated = _truncate_snippet(row["code_text"] or "", CODE_SNIPPET_LIMIT)
         entry = {
@@ -1110,6 +1142,8 @@ def search_code(
         if item["lexical_score"] is not None:
             entry["lexical_score"] = item["lexical_score"]
         results.append(entry)
+        if len(results) >= top_k:
+            break
     return results
 
 

@@ -1,6 +1,8 @@
 """Unit tests for database.py — sqlite-vec BLOB round-trip and symbol upsert."""
 import sqlite3
 
+from types import SimpleNamespace
+
 import pytest
 import sqlite_vec
 
@@ -13,6 +15,7 @@ from qrag.database import (
     init_code_db,
     init_docs_db,
     insert_code_chunk,
+    insert_code_chunks_batch,
     insert_doc_pages_batch,
     insert_doc_section,
     list_symbols,
@@ -582,3 +585,157 @@ def test_load_failed_paths(tmp_path):
     # load_manifest return shape remains unchanged: {(root, rel): (mtime, sha)}
     manifest = load_manifest(db_path)
     assert manifest[("/r", "bad_parse.c")] == (1.0, "s8")
+
+
+# ---------------------------------------------------------------------------
+# Rank-aware symbols upsert and search_code text over-fetch (Issue #80 / H5)
+# ---------------------------------------------------------------------------
+
+
+def _make_chunk(
+    symbol_name: str,
+    file_path: str,
+    chunk_type: str,
+    code_text: str,
+    line_start: int = 1,
+    chunk_index: int = 0,
+) -> SimpleNamespace:
+    return SimpleNamespace(
+        symbol_name=symbol_name,
+        file_path=file_path,
+        line_start=line_start,
+        line_end=line_start + 1,
+        code_text=code_text,
+        chunk_type=chunk_type,
+        language="c",
+        parent_name="",
+        call_depth=0,
+        chunk_index=chunk_index,
+    )
+
+
+def test_symbol_upsert_prototype_then_definition_batch(tmp_path):
+    db_path = tmp_path / "code.db"
+    init_code_db(db_path)
+    proto = _make_chunk("HAL_UART_Init", "hal_uart.h", "prototype", "void HAL_UART_Init(void);")
+    defn = _make_chunk("HAL_UART_Init", "hal_uart.c", "function", "void HAL_UART_Init(void) { /* impl */ }")
+
+    insert_code_chunks_batch(db_path, [proto], [_fake_embedding()])
+    insert_code_chunks_batch(db_path, [defn], [_fake_embedding()])
+
+    sym = get_symbol(db_path, "HAL_UART_Init")
+    assert sym is not None
+    assert sym["type"] == "function"
+    assert sym["file_path"] == "hal_uart.c"
+    assert "impl" in sym["code_text"]
+
+
+def test_symbol_upsert_definition_then_prototype_batch(tmp_path):
+    db_path = tmp_path / "code.db"
+    init_code_db(db_path)
+    defn = _make_chunk("HAL_UART_Init", "hal_uart.c", "function", "void HAL_UART_Init(void) { /* impl */ }")
+    proto = _make_chunk("HAL_UART_Init", "hal_uart.h", "prototype", "void HAL_UART_Init(void);")
+
+    insert_code_chunks_batch(db_path, [defn], [_fake_embedding()])
+    insert_code_chunks_batch(db_path, [proto], [_fake_embedding()])
+
+    sym = get_symbol(db_path, "HAL_UART_Init")
+    assert sym is not None
+    assert sym["type"] == "function"
+    assert sym["file_path"] == "hal_uart.c"
+    assert "impl" in sym["code_text"]
+
+
+def test_symbol_upsert_definition_then_prototype_single(tmp_path):
+    db_path = tmp_path / "code.db"
+    init_code_db(db_path)
+    insert_code_chunk(
+        db_path, "HAL_SPI_Init", "hal_spi.c", 10, 15,
+        "void HAL_SPI_Init(void) { /* impl */ }", "function", _fake_embedding(), language="c",
+    )
+    insert_code_chunk(
+        db_path, "HAL_SPI_Init", "hal_spi.h", 3, 3,
+        "void HAL_SPI_Init(void);", "prototype", _fake_embedding(), language="c",
+    )
+
+    sym = get_symbol(db_path, "HAL_SPI_Init")
+    assert sym is not None
+    assert sym["type"] == "function"
+    assert sym["file_path"] == "hal_spi.c"
+
+
+def test_symbol_upsert_header_only_prototype_returned(tmp_path):
+    db_path = tmp_path / "code.db"
+    init_code_db(db_path)
+    proto = _make_chunk("VENDOR_Init", "vendor.h", "prototype", "int VENDOR_Init(void);")
+    insert_code_chunks_batch(db_path, [proto], [_fake_embedding()])
+
+    sym = get_symbol(db_path, "VENDOR_Init")
+    assert sym is not None
+    assert sym["type"] == "prototype"
+    assert sym["file_path"] == "vendor.h"
+
+
+def test_symbol_upsert_equal_rank_last_wins(tmp_path):
+    db_path = tmp_path / "code.db"
+    init_code_db(db_path)
+    first = _make_chunk("dup_fn", "a.c", "function", "void dup_fn() { /* first */ }")
+    second = _make_chunk("dup_fn", "b.c", "function", "void dup_fn() { /* second */ }")
+    insert_code_chunks_batch(db_path, [first], [_fake_embedding()])
+    insert_code_chunks_batch(db_path, [second], [_fake_embedding()])
+
+    sym = get_symbol(db_path, "dup_fn")
+    assert sym is not None
+    assert sym["file_path"] == "b.c"
+    assert "second" in sym["code_text"]
+
+
+@pytest.mark.parametrize("subchunk_type", ["text", "function"])
+def test_symbol_upsert_subchunk_does_not_displace_real_symbol_h5(tmp_path, subchunk_type):
+    db_path = tmp_path / "code.db"
+    init_code_db(db_path)
+    real = _make_chunk("func#0", "real.c", "function", "int func_real() { return 1; }")
+    sub = _make_chunk("func#0", "big.c", subchunk_type, "// sub-chunk part 0", chunk_index=0)
+
+    insert_code_chunks_batch(db_path, [real], [_fake_embedding()])
+    insert_code_chunks_batch(db_path, [sub], [_fake_embedding()])
+
+    sym = get_symbol(db_path, "func#0")
+    assert sym is not None
+    assert sym["file_path"] == "real.c"
+    assert sym["type"] == "function"
+    assert "func_real" in sym["code_text"]
+
+
+def test_search_code_overfetches_and_filters_text_chunks(tmp_path):
+    """search_code must still return top_k non-text results when text chunks are closer."""
+    db_path = tmp_path / "code.db"
+    init_code_db(db_path)
+
+    query_emb = [1.0] + [0.0] * (EMBEDDING_DIM - 1)
+    close_emb = [0.99] + [0.01] + [0.0] * (EMBEDDING_DIM - 2)
+    sym_emb_1 = [0.95] + [0.05] + [0.0] * (EMBEDDING_DIM - 2)
+    sym_emb_2 = [0.90] + [0.10] + [0.0] * (EMBEDDING_DIM - 2)
+    sym_emb_3 = [0.85] + [0.15] + [0.0] * (EMBEDDING_DIM - 2)
+
+    chunks = [
+        _make_chunk("readme_0", "notes.txt", "text", "uart init prose 0"),
+        _make_chunk("readme_1", "notes.txt", "text", "uart init prose 1"),
+        _make_chunk("readme_2", "notes.txt", "text", "uart init prose 2"),
+        _make_chunk("uart_init_a", "uart.c", "function", "void uart_init_a() {}"),
+        _make_chunk("uart_init_b", "uart.c", "function", "void uart_init_b() {}"),
+        _make_chunk("uart_init_c", "uart.c", "function", "void uart_init_c() {}"),
+    ]
+    embeddings = [close_emb, close_emb, close_emb, sym_emb_1, sym_emb_2, sym_emb_3]
+    insert_code_chunks_batch(db_path, chunks, embeddings)
+
+    # Vector-only search: top_k=2 -> 3 text chunks would have filled k=2 without over-fetch
+    vec_results = search_code(db_path, query_emb, top_k=2)
+    assert len(vec_results) == 2
+    assert all(r["type"] != "text" for r in vec_results)
+    assert [r["symbol_name"] for r in vec_results] == ["uart_init_a", "uart_init_b"]
+
+    # Hybrid search: top_k=2
+    hybrid_results = search_code(db_path, query_emb, top_k=2, query_text="uart init")
+    assert len(hybrid_results) == 2
+    assert all(r["type"] != "text" for r in hybrid_results)
