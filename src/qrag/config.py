@@ -142,6 +142,16 @@ def manifest_path(version: str) -> Path:
     return get_cache_dir() / version / "manifest.json"
 
 
+def live_cache_dir() -> Path:
+    """Return `<QRAG_HOME>/cache` holding per-PDF content-addressed micro-DBs."""
+    return get_cache_dir() / "cache"
+
+
+def live_registry_path() -> Path:
+    """Return `<QRAG_HOME>/cache/registry.db` tracking live micro-DB metadata."""
+    return live_cache_dir() / "registry.db"
+
+
 # ---------------------------------------------------------------------------
 # Named remotes registry (multi-remote distribution)
 # ---------------------------------------------------------------------------
