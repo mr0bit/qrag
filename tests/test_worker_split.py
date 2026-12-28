@@ -114,12 +114,12 @@ def _setup_build_env(isolated_qrag, tmp_path, monkeypatch, code_count, doc_count
     def fake_code_producer(files, workers, q, errors):
         recorded["code"] = workers
         for root, rel in files:
-            q.put((commands._KIND_CODE, [], 0.0, root, rel))
+            q.put((commands._KIND_CODE, [], 0.0, root, rel, None))
 
     def fake_doc_producer(files, workers, q, errors):
         recorded["doc"] = workers
         for root, rel in files:
-            q.put((commands._KIND_DOC, [], 0.0, root, rel))
+            q.put((commands._KIND_DOC, [], 0.0, root, rel, None))
 
     monkeypatch.setattr(commands, "_run_code_producer", fake_code_producer)
     monkeypatch.setattr(commands, "_run_doc_producer", fake_doc_producer)

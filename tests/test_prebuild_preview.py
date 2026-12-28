@@ -33,11 +33,11 @@ def _patch_fast_build(monkeypatch, code_files: list[Path], doc_files: list[Path]
 
     def _noop_code_producer(files, workers, q, errors):
         for root, rel in files:
-            q.put((commands._KIND_CODE, [], 0.0, root, rel))
+            q.put((commands._KIND_CODE, [], 0.0, root, rel, None))
 
     def _noop_doc_producer(files, workers, q, errors):
         for root, rel in files:
-            q.put((commands._KIND_DOC, ([], []), 0.0, root, rel))
+            q.put((commands._KIND_DOC, ([], []), 0.0, root, rel, None))
 
     monkeypatch.setattr(commands, "_run_code_producer", _noop_code_producer)
     monkeypatch.setattr(commands, "_run_doc_producer", _noop_doc_producer)
