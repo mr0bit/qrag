@@ -19,11 +19,18 @@ class CodeChunk:
     line_start: int
     line_end: int
     code_text: str
-    chunk_type: str   # function | class | struct | interface | enum | macro | type_alias | module | constant
+    chunk_type: str   # function | prototype | class | struct | interface | enum | macro | type_alias | module | constant | text
     language: str     # canonical language name, e.g. "c", "rust", "cmake"
     parent_name: str = ""   # enclosing function/class/namespace name, empty if top-level
     call_depth: int = 0     # 0 = top-level, 1+ = nested inside a recursible block
     chunk_index: int = 0    # 0 for unsplit chunks; 0,1,2,… for sub-chunks of large symbols
+
+
+@dataclass
+class ParseInfo:
+    """Parse-health metrics accumulated during tree-sitter AST traversal."""
+    error_ratio: float = 0.0
+    had_error: bool = False
 
 
 @dataclass
@@ -74,6 +81,48 @@ def _c_func_name(node) -> str | None:
     if decl.type == "identifier":
         return decl.text.decode(errors="replace")
     return None
+
+
+def _c_unwrap_declarator(decl) -> tuple[str | None, bool]:
+    """Walk a C/C++ declarator chain, returning ``(name, is_function_declarator)``."""
+    is_func = False
+    seen_paren = False
+    while decl is not None:
+        if decl.type == "identifier":
+            return decl.text.decode(errors="replace"), is_func and not seen_paren
+        if decl.type == "qualified_identifier":
+            return decl.text.decode(errors="replace"), is_func and not seen_paren
+        if decl.type == "function_declarator":
+            if not seen_paren:
+                is_func = True
+            decl = decl.child_by_field_name("declarator")
+        elif decl.type in ("pointer_declarator", "array_declarator", "init_declarator"):
+            decl = decl.child_by_field_name("declarator")
+        elif decl.type == "parenthesized_declarator":
+            seen_paren = True
+            decl = next(iter(decl.named_children), None)
+        else:
+            inner = decl.child_by_field_name("declarator")
+            if inner is None:
+                break
+            decl = inner
+    return None, False
+
+
+def _c_decl_specs(node) -> list[tuple[str, str]]:
+    """Return ``[(symbol_name, chunk_type), ...]`` for declarators in a C/C++ declaration."""
+    specs: list[tuple[str, str]] = []
+    for decl in node.children_by_field_name("declarator"):
+        name, is_func = _c_unwrap_declarator(decl)
+        if name:
+            specs.append((name, "prototype" if is_func else "constant"))
+    return specs
+
+
+def _c_decl_name(node) -> str | None:
+    """Return the first declarator name in a C/C++ declaration, or None."""
+    specs = _c_decl_specs(node)
+    return specs[0][0] if specs else None
 
 
 def _c_struct_name(node) -> str | None:
@@ -201,6 +250,7 @@ _C_RULES: list[_Rule] = [
     _Rule(frozenset({"enum_specifier"}),                              "enum",       _N,              recurse=False),
     _Rule(frozenset({"type_definition"}),                             "struct",     _c_typedef_name, recurse=False),
     _Rule(frozenset({"preproc_def", "preproc_function_def"}),         "macro",      _N,              recurse=False),
+    _Rule(frozenset({"declaration"}),                                 "constant",   _c_decl_name,    recurse=False),
 ]
 
 _CPP_RULES: list[_Rule] = _C_RULES + [
@@ -584,7 +634,41 @@ def _split_large_chunk(chunk: CodeChunk) -> list[CodeChunk]:
     return sub_chunks
 
 
-def _extract_chunks(source: bytes, file_path: str, lang: _LangConfig) -> list[CodeChunk]:
+def _make_text_fallback_chunks(
+    lines: list[str],
+    file_path: str,
+    lang_name: str,
+) -> list[CodeChunk]:
+    """Emit line-window ``text`` chunks with unique ``<file_name>:<start>-<end>`` names."""
+    if not lines or not any(line.strip() for line in lines):
+        return []
+    file_name = Path(file_path).name
+    full_text = "\n".join(lines)
+    base = CodeChunk(
+        symbol_name=file_name,
+        file_path=file_path,
+        line_start=1,
+        line_end=len(lines),
+        code_text=full_text,
+        chunk_type="text",
+        language=lang_name,
+        parent_name="",
+        call_depth=0,
+        chunk_index=0,
+    )
+    parts = _split_large_chunk(base)
+    for part in parts:
+        part.symbol_name = f"{file_name}:{part.line_start}-{part.line_end}"
+    return parts
+
+
+def _extract_chunks(
+    source: bytes,
+    file_path: str,
+    lang: _LangConfig,
+    *,
+    text_fallback: bool = True,
+) -> tuple[list[CodeChunk], ParseInfo]:
     parser = _get_cached_parser(lang.ts_name)
     tree = parser.parse(source)
     lines = source.decode(errors="replace").splitlines()
@@ -596,14 +680,70 @@ def _extract_chunks(source: bytes, file_path: str, lang: _LangConfig) -> list[Co
         for nt in rule.node_types:
             type_to_rule[nt] = rule
 
-    def visit(node, depth: int = 0, parent_name: str = "") -> None:
+    error_bytes = 0
+    had_error = False
+
+    def _record_error_state(node, in_error: bool) -> bool:
+        nonlocal error_bytes, had_error
+        if node.type == "ERROR":
+            had_error = True
+            if not in_error:
+                error_bytes += max(0, node.end_byte - node.start_byte)
+            return True
+        if node.is_missing:
+            had_error = True
+            if not in_error:
+                error_bytes += max(0, node.end_byte - node.start_byte)
+        return in_error
+
+    def _scan_errors(node, in_error: bool) -> None:
+        next_in_error = _record_error_state(node, in_error)
+        if not node.has_error:
+            return
+        for child in node.children:
+            _scan_errors(child, next_in_error)
+
+    def _emit_chunk(chunk: CodeChunk) -> None:
+        if _token_count(chunk.code_text) > MAX_TOKENS:
+            chunks.extend(_split_large_chunk(chunk))
+        else:
+            chunks.append(chunk)
+
+    def visit(node, depth: int = 0, parent_name: str = "", in_error: bool = False) -> None:
+        next_in_error = _record_error_state(node, in_error)
         rule = type_to_rule.get(node.type)
         if rule is not None:
+            if node.type == "declaration" and lang.name in ("c", "cpp"):
+                specs = _c_decl_specs(node)
+                if specs:
+                    r0, r1 = node.start_point[0], node.end_point[0]
+                    text = "\n".join(lines[r0: r1 + 1])
+                    for idx, (sym_name, chunk_type) in enumerate(specs):
+                        _emit_chunk(CodeChunk(
+                            symbol_name=sym_name,
+                            file_path=file_path,
+                            line_start=r0 + 1,
+                            line_end=r1 + 1,
+                            code_text=text,
+                            chunk_type=chunk_type,
+                            language=lang.name,
+                            parent_name=parent_name,
+                            call_depth=depth,
+                            chunk_index=idx,
+                        ))
+                    if node.has_error:
+                        for child in node.children:
+                            _scan_errors(child, next_in_error)
+                    return
+                for child in node.children:
+                    visit(child, depth, parent_name, next_in_error)
+                return
+
             name = rule.extract_name(node)
             if name is not None:
                 r0, r1 = node.start_point[0], node.end_point[0]
                 text = "\n".join(lines[r0: r1 + 1])
-                chunk = CodeChunk(
+                _emit_chunk(CodeChunk(
                     symbol_name=name,
                     file_path=file_path,
                     line_start=r0 + 1,
@@ -614,27 +754,30 @@ def _extract_chunks(source: bytes, file_path: str, lang: _LangConfig) -> list[Co
                     parent_name=parent_name,
                     call_depth=depth,
                     chunk_index=0,
-                )
-                if _token_count(text) > MAX_TOKENS:
-                    chunks.extend(_split_large_chunk(chunk))
-                else:
-                    chunks.append(chunk)
+                ))
                 if not rule.recurse:
+                    if node.has_error:
+                        for child in node.children:
+                            _scan_errors(child, next_in_error)
                     return
                 for child in node.children:
-                    visit(child, depth + 1, name)
+                    visit(child, depth + 1, name, next_in_error)
                 return
         for child in node.children:
-            visit(child, depth, parent_name)
+            visit(child, depth, parent_name, next_in_error)
 
     visit(tree.root_node)
-    return chunks
+    error_ratio = min(1.0, error_bytes / len(source)) if source else 0.0
+    parse_info = ParseInfo(error_ratio=error_ratio, had_error=had_error)
+    if text_fallback and not had_error and not chunks:
+        chunks = _make_text_fallback_chunks(lines, file_path, lang.name)
+    return chunks, parse_info
 
 
-def chunk_code_file(path: Path) -> list[CodeChunk]:
-    """Parse a source or build file and return all named code chunks."""
+def chunk_code_file(path: Path, *, text_fallback: bool = True) -> tuple[list[CodeChunk], ParseInfo]:
+    """Parse a source or build file and return ``(chunks, parse_info)``."""
     source = path.read_bytes()
     lang = _FILENAME_REGISTRY.get(path.name) or _EXT_REGISTRY.get(path.suffix.lower())
     if lang is None:
         raise ValueError(f"Unsupported file type: {path.name!r}")
-    return _extract_chunks(source, str(path), lang)
+    return _extract_chunks(source, str(path), lang, text_fallback=text_fallback)

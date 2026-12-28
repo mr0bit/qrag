@@ -635,10 +635,13 @@ class _FileRecord:
     skip_reason: str = ""  # "zero_chunks" or "parse_error"
 
 
-def _timed_chunk_code_file(abs_p: Path) -> tuple[list, float]:
+def _timed_chunk_code_file(
+    abs_p: Path,
+    text_fallback: bool = True,
+) -> tuple[tuple[list, object], float]:
     t0 = time.monotonic()
     from .chunker import chunk_code_file
-    result = chunk_code_file(abs_p)
+    result = chunk_code_file(abs_p, text_fallback=text_fallback)
     return result, time.monotonic() - t0
 
 
@@ -740,7 +743,7 @@ def _run_producer_safely(producer, kind, files, workers, q, errors) -> None:
         # reach the build caller instead of silently abandoning the queue.
         message = f"{type(exc).__name__}: {exc}"
         errors.append((f"<{kind} producer>", message))
-        q.put((_KIND_ERROR, message, 0.0, "", f"<{kind} producer>"))
+        q.put((_KIND_ERROR, message, 0.0, "", f"<{kind} producer>", None))
     finally:
         # Exactly one sentinel per producer, after all its queued results.
         q.put(None)
@@ -773,25 +776,31 @@ def _run_code_producer(
     workers: int | None,
     q: queue.Queue,
     errors: list,
+    *,
+    text_fallback: bool = True,
 ) -> None:
     executor = ProcessPoolExecutor(max_workers=workers, initializer=_worker_init)
     try:
         executor.__enter__()
         futures = {
-            executor.submit(_timed_chunk_code_file, abs_p): (root, rel)
+            (
+                executor.submit(_timed_chunk_code_file, abs_p)
+                if text_fallback
+                else executor.submit(_timed_chunk_code_file, abs_p, False)
+            ): (root, rel)
             for (root, rel), abs_p in to_process.items()
         }
         for future in as_completed(futures):
             root, rel = futures[future]
             try:
-                chunks, elapsed = future.result()
-                q.put((_KIND_CODE, chunks, elapsed, root, rel))
+                (chunks, parse_info), elapsed = future.result()
+                q.put((_KIND_CODE, chunks, elapsed, root, rel, parse_info))
             except KeyboardInterrupt:
                 executor.shutdown(wait=False, cancel_futures=True)
                 return
             except Exception as e:
                 errors.append((str(Path(root) / rel), str(e)))
-                q.put((_KIND_ERROR, str(e), 0.0, root, rel))
+                q.put((_KIND_ERROR, str(e), 0.0, root, rel, None))
     except KeyboardInterrupt:
         executor.shutdown(wait=False, cancel_futures=True)
         return
@@ -819,13 +828,13 @@ def _run_doc_producer(
             root, rel = futures[future]
             try:
                 sections, elapsed = future.result()
-                q.put((_KIND_DOC, sections, elapsed, root, rel))
+                q.put((_KIND_DOC, sections, elapsed, root, rel, None))
             except KeyboardInterrupt:
                 executor.shutdown(wait=False, cancel_futures=True)
                 return
             except Exception as e:
                 errors.append((str(Path(root) / rel), str(e)))
-                q.put((_KIND_ERROR, str(e), 0.0, root, rel))
+                q.put((_KIND_ERROR, str(e), 0.0, root, rel, None))
     except KeyboardInterrupt:
         executor.shutdown(wait=False, cancel_futures=True)
         return
@@ -967,7 +976,7 @@ def _consume_and_embed(
             sentinels_seen += 1
             continue
 
-        kind, payload, elapsed, root, rel = item
+        kind, payload, elapsed, root, rel, parse_info = item
         abs_path = str(Path(root) / rel)
 
         if kind == _KIND_ERROR:
@@ -1410,7 +1419,9 @@ def _confirm_build(yes_flag: bool) -> None:
               help="Skip existing database snapshot and delta preview")
 @click.option("--no-resume", "no_resume", is_flag=True,
               help="Ignore any interrupted build state and start fresh")
-def build(input_dirs: tuple[Path, ...], output: str, device: str, limit_cpu: int | None, batch_size: int | None, force: bool, yes_flag: bool, no_preview: bool, no_resume: bool):
+@click.option("--no-text-fallback", "no_text_fallback", is_flag=True,
+              help="Disable line-window text fallback for clean code files with zero extracted symbols")
+def build(input_dirs: tuple[Path, ...], output: str, device: str, limit_cpu: int | None, batch_size: int | None, force: bool, yes_flag: bool, no_preview: bool, no_resume: bool, no_text_fallback: bool):
     """Parse, embed, and store code and/or docs into a named database.
 
     Each -i directory is scanned automatically: source files and build system
@@ -1629,9 +1640,14 @@ def build(input_dirs: tuple[Path, ...], output: str, device: str, limit_cpu: int
         )
 
         if to_process:
+            from functools import partial
+            code_producer = (
+                partial(_run_code_producer, text_fallback=False)
+                if no_text_fallback else _run_code_producer
+            )
             t = threading.Thread(
                 target=_run_producer_safely,
-                args=(_run_code_producer, _KIND_CODE, to_process, code_workers, q, producer_errors),
+                args=(code_producer, _KIND_CODE, to_process, code_workers, q, producer_errors),
                 daemon=True,
             )
             t.start()

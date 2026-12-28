@@ -27,9 +27,9 @@ def test_build_outcome(isolated_qrag, tmp_path, monkeypatch, kind, verbose, fail
         for root, rel in files:
             if fails:
                 errors.append((str(path), "deliberate parser failure"))
-                queue.put((commands._KIND_ERROR, "deliberate parser failure", 0.0, root, rel))
+                queue.put((commands._KIND_ERROR, "deliberate parser failure", 0.0, root, rel, None))
             else:
-                queue.put((kind, [], 0.0, root, rel))
+                queue.put((kind, [], 0.0, root, rel, None))
 
     monkeypatch.setattr(commands, "_run_code_producer" if kind == "code" else "_run_doc_producer", producer)
     args = (["--verbose"] if verbose else []) + ["build", "-i", str(source), "-o", "test", "--yes"]
@@ -88,7 +88,10 @@ def test_producer_pool_crash_exits_and_preserves_progress(
             if stage == "submit":
                 raise RuntimeError("pool submit failed")
             future = Future()
-            future.set_result(([], 0.01))
+            if function is commands._timed_chunk_code_file:
+                future.set_result((([], None), 0.01))
+            else:
+                future.set_result(([], 0.01))
             return future
 
         def __exit__(self, *args):
